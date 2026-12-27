@@ -1,0 +1,338 @@
+/* Ix Games Council: every screen, used by both versions. */
+'use strict';
+{
+  const h = (tag, props, ...kids) => {
+    const [name, ...cls] = tag.split('.');
+    const e = document.createElement(name);
+    if (cls.length) e.className = cls.join(' ');
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'style') e.style.cssText = v;
+      else if (v === true) e.setAttribute(k, '');
+      else if (v !== false && v != null) k === 'value' ? e.value = v : e.setAttribute(k, v);
+    }
+    e.append(...kids.flat(9).filter(x => x != null && x !== false));
+    return e;
+  };
+  IGC.h = h;
+  /* Player colors. The first six are the ones in a Catan box. */
+  const COLORS = IGC.COLORS = { orange: '#f5821f', blue: '#1f6fd6', white: '#ffffff', red: '#d3202a', brown: '#7a4a21', green: '#1f9a4c',
+    black: '#17131c', purple: '#8b3fd1', yellow: '#f7d21e', pink: '#e0529c', teal: '#0f9db0', gray: '#7b8290' };
+  const known = c => typeof c === 'string' && Object.hasOwn(COLORS, c);
+  IGC.isColor = known;
+  const PALE = { white: 1, yellow: 1 }; // these get a dark outline, the rest a white one
+  const PAWN = 'M12 2a5 5 0 0 1 3.2 8.8c.5 3.6 1.8 5.9 3.6 7.7.8.8.4 2.5-1 2.5H6.2c-1.4 0-1.8-1.7-1-2.5 1.8-1.8 3.1-4.1 3.6-7.7A5 5 0 0 1 12 2z';
+  const svg = (d, cls) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
+    p.setAttribute('d', d); s.append(p); return s;
+  };
+
+  IGC.start = ({ store, root, more = {} }) => {
+    let st = store.state, view = { at: 'home' }, sheet = null, note = null, noteTimer, late = false;
+    let draft = null; // the game being set up
+    try { store.me = localStorage.getItem('igc-me') || ''; } catch (e) { store.me = ''; }
+
+    const name = id => st.player[id] ? st.player[id].name : 'Someone';
+    const names = ids => ids.map(name).join(' and ');
+    /* A player's own color, else one that nobody has picked. A game can swap colors just for itself. */
+    const color = (id, g) => {
+      const own = k => { const c = st.player[k] && st.player[k].color; return known(c) ? c : null; };
+      if (g && g.colors && known(g.colors[id])) return g.colors[id];
+      if (own(id)) return own(id);
+      const ids = Object.keys(st.player).sort(), used = new Set(ids.map(own)), free = Object.keys(COLORS).filter(c => !used.has(c)), all = free.length ? free : Object.keys(COLORS);
+      return all[Math.max(0, ids.filter(k => !own(k)).indexOf(id)) % all.length];
+    };
+    const paint = c => { const s = svg(PAWN, 'pawn' + (PALE[c] ? ' pale' : '')); s.style.fill = COLORS[c]; return s; };
+    const pawn = (id, g) => paint(color(id, g));
+    const pickColor = (id, gid) => h('button.dye', { id: `color-${id}`, 'aria-label': `${name(id)} is ${color(id, gid && st.game[gid])}${gid ? ' in this game' : ''}. Change color`, onclick: () => { sheet = { color: id, game: gid }; draw(); } }, pawn(id, gid && st.game[gid]));
+    const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+    const clock = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const pts = n => `${IGC.num(n)} ${n === 1 ? 'point' : 'points'}`;
+    const type = g => st.type[g.type] || { name: 'Game', points: 0 };
+    const winners = g => g.sides.filter(s => s.won);
+    const people = away => Object.entries(st.player).filter(([, p]) => !p.gone && !!p.away === away).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    const games = () => Object.entries(st.game).filter(([, g]) => !g.gone).sort((a, b) => b[1].t - a[1].t);
+
+    const go = (at, more) => { view = { at, ...more }; sheet = null; draw(); scrollTo(0, 0); };
+    const say = (text, undo) => {
+      note = { text, undo }; clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => { note = null; drawNote(); }, undo ? 8000 : 4000); drawNote();
+    };
+    const strip = o => { const c = { ...o }; delete c.id; return c; };
+    const saveGame = (id, g) => {
+      const w = winners(g).map(s => names(s.p));
+      store.put('game', id, g, `${g.gone ? 'Deleted: ' : ''}${type(g).name}, ${day(g.t)}: ${g.end ? w.length ? w.join(' and ') + ' won' : 'finished' : 'still playing'}` +
+        (g.sides.some(s => typeof s.score === 'number') ? ` (${g.sides.map(s => names(s.p) + ' ' + (s.score ?? '?')).join(', ')})` : ''));
+    };
+    const saveRoll = (id, r) => store.put('roll', id, r, `${r.gone ? 'Deleted roll: ' : ''}${st.game[r.g] ? type(st.game[r.g]).name + ', ' + day(st.game[r.g].t) + ': ' : ''}${r.v}`);
+    const addRoll = (g, v, how, t) => {
+      const id = IGC.uid('r'); saveRoll(id, { g, v, t: t || Date.now(), how });
+      return id;
+    };
+
+    /* ---------- Standings ---------- */
+    const lanes = (list, top) => h('ol.lanes', {}, list.map((x, i) => h('li', {},
+      h('span.who', {}, h('b', {}, name(x.id)), h('small', {}, `${x.wins} ${x.wins === 1 ? 'win' : 'wins'} in ${x.games}`)),
+      h('span.lane', { style: `--p:${top ? x.points / top : 0}` }, h('i', {}), pawn(x.id)),
+      h('strong', { 'aria-label': pts(x.points) }, IGC.num(x.points)))));
+
+    const home = () => {
+      const all = IGC.standings(st), away = x => st.player[x.id].away && !st.rules.rankAway;
+      const fam = all.filter(x => !away(x)), out = all.filter(x => away(x) && x.games);
+      const top = Math.max(0, ...all.map(x => x.points)), lead = fam.filter(x => x.points === fam[0].points && x.points);
+      const live = games().filter(([, g]) => !g.end), done = games().filter(([, g]) => g.end);
+      return [
+        h('section.band.board', {},
+          h('h1', {}, !lead.length ? 'Lifetime standings' : lead.length === 1 ? `${name(lead[0].id)} leads the council` : 'The council is tied at the top'),
+          fam.length ? lanes(fam, top) : h('p', {}, store.loaded ? 'No players yet. Add everyone under Rules.' : 'Getting the scores…'),
+          out.length > 0 && [h('h2', {}, 'Away team'), lanes(out, top)]),
+        h('section.band', {},
+          h('button.main', { id: 'new', onclick: () => { draft = null; go('new'); } }, 'Start or log a game'),
+          live.length > 0 && [h('h2', {}, 'Being played now'), gameList(live)],
+          h('h2', {}, 'Latest games'),
+          done.length ? gameList(done.slice(0, 5)) : h('p.soft', {}, 'Finished games show up here.'),
+          done.length > 5 && h('button.link', { onclick: () => go('games') }, `See all ${done.length} games`))
+      ];
+    };
+    const gameList = list => h('ul.list', {}, list.map(([id, g]) => {
+      const w = winners(g), p = IGC.award(g, type(g), st.rules);
+      return h('li', {}, h('button.row', { onclick: () => go('game', { id }) },
+        h('span', {}, h('b', {}, type(g).name), h('small', {}, day(g.t) + (g.end ? '' : `, started ${clock(g.t)}`))),
+        h('span.end', {}, g.end ? w.map(s => h('span.won', {}, s.p.map(id => pawn(id)), names(s.p))) : h('span', {}, 'Open'),
+          !!g.end && w.length > 0 && h('small', {}, `+${IGC.num(p[w[0].p[0]] || 0)}${w.length * w[0].p.length > 1 ? ' each' : ''}`))));
+    }));
+
+    /* ---------- Start a game ---------- */
+    const setup = () => {
+      draft = draft || { type: null, sides: [] };
+      const d = draft, t = d.type && st.type[d.type], inn = id => d.sides.findIndex(s => s.includes(id));
+      const chip = ([id, p]) => {
+        const at = inn(id), on = at >= 0;
+        return h('button.chip', { 'aria-pressed': String(on), onclick: () => {
+          if (on) { d.sides[at] = d.sides[at].filter(x => x !== id); d.sides = d.sides.filter(s => s.length); }
+          else if (t && t.teams) { const open = d.sides.find(s => s.length < 2); open ? open.push(id) : d.sides.push([id]); }
+          else d.sides.push([id]);
+          draw();
+        } }, pawn(id), p.name, t && t.teams && on && h('small', {}, `Team ${at + 1}`));
+      };
+      const kinds = Object.entries(st.type).filter(([, x]) => !x.gone);
+      const ready = t && d.sides.flat().length > 1 && (!t.teams || d.sides.length > 1);
+      return [h('section.band', {},
+        back('home'), h('h1', {}, 'Which game?'),
+        h('div.chips.big', {}, kinds.map(([id, x]) => h('button.chip', { 'aria-pressed': String(d.type === id), onclick: () => {
+          const was = t && t.teams; d.type = id;
+          if (!!was !== !!x.teams) d.sides = x.teams ? d.sides.flat().reduce((a, p, i) => (i % 2 ? a[a.length - 1].push(p) : a.push([p]), a), []) : d.sides.flat().map(p => [p]);
+          draw();
+        } }, x.name, h('small', {}, pts(x.points))))),
+        h('h2', {}, 'Who’s playing?'),
+        t && t.teams && h('p.soft', {}, 'Tap partners one after the other. They split the points.'),
+        h('div.chips', {}, people(false).map(chip)),
+        people(true).length > 0 && [h('h3', {}, 'Away team'), h('div.chips', {}, people(true).map(chip))],
+        addPlayer(true),
+        h('button.main', { id: 'begin', disabled: !ready, onclick: () => {
+          const id = IGC.uid('g');
+          saveGame(id, { type: d.type, t: Date.now(), end: 0, sides: d.sides.map(p => ({ p, score: null, won: false })) });
+          draft = null; go('game', { id });
+        } }, ready ? `Start ${t.name}` : 'Pick a game and at least two players'))];
+    };
+    const addPlayer = away => h('form.add', { onsubmit: e => {
+      e.preventDefault(); const f = e.target.elements.who, v = f.value.trim(); if (!v) return;
+      if (Object.values(st.player).some(p => !p.gone && p.name.toLowerCase() === v.toLowerCase())) return say(`${v} is already on the list.`);
+      f.blur(); store.put('player', IGC.uid('p'), { name: v.slice(0, 40), away }, `Player: ${v}${away ? ' (away team)' : ''}`);
+      say(`${v} is on the ${away ? 'away team' : 'family list'}.`);
+    } }, h('input', { name: 'who', id: away ? 'who-away' : 'who-home', maxlength: 40, autocomplete: 'off', placeholder: away ? 'Add an away team player' : 'Add a family player', 'aria-label': away ? 'Away team player’s name' : 'Family player’s name' }), h('button', {}, 'Add'));
+
+    /* ---------- One game ---------- */
+    const game = () => {
+      const id = view.id, g = st.game[id];
+      if (!g) return [h('section.band', {}, back('home'), h('p', {}, 'This game isn’t here any more.'))];
+      const t = type(g);
+      return [h('section.band.top', {}, back('home'),
+        h('h1', {}, t.name),
+        h('p.soft', {}, `${day(g.t)}, ${clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`)),
+        t.dice && dicePart(id, g), result(id, g, t)];
+    };
+    const result = (id, g, t) => {
+      const set = (i, part) => saveGame(id, { ...g, sides: g.sides.map((s, k) => k === i ? { ...s, ...part } : s) });
+      const got = IGC.award(g, t, st.rules), w = winners(g);
+      return h('section.band.result', {},
+        h('h2', {}, g.end ? 'Result' : 'Who won?'),
+        more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }) }),
+        h('ul.sides', {}, g.sides.map((s, i) => h('li', {},
+          h('span.who', {}, s.p.map(pid => pickColor(pid, id)), h('b', {}, names(s.p)), got[s.p[0]] ? h('small', {}, `+${IGC.num(got[s.p[0]])}${s.p.length > 1 ? ' each' : ''}`) : null),
+          h('input', { type: 'number', inputmode: 'decimal', step: 'any', id: `score-${i}`, 'aria-label': `Score for ${names(s.p)}`, placeholder: 'Score', value: s.score ?? '', onchange: e => {
+            const v = e.target.value === '' ? null : Number(e.target.value);
+            const sides = g.sides.map((x, k) => k === i ? { ...x, score: v } : x);
+            if (!g.end && sides.every(x => typeof x.score === 'number')) { // everyone has a score: suggest the winner
+              const best = (t.low ? Math.min : Math.max)(...sides.map(x => x.score));
+              sides.forEach((x, k) => { sides[k] = { ...x, won: x.score === best }; });
+            }
+            saveGame(id, { ...g, sides });
+          } }),
+          h('button.win', { 'aria-pressed': String(!!s.won), onclick: () => view.tie ? set(i, { won: !s.won }) : saveGame(id, { ...g, sides: g.sides.map((x, k) => ({ ...x, won: k === i && !s.won })) }) }, 'Won')))),
+        h('button.link', { 'aria-pressed': String(!!view.tie), onclick: () => { view.tie = !view.tie; draw(); } }, view.tie ? 'Tie: tap everyone who won' : 'It was a tie'),
+        t.low && h('p.soft', {}, 'Lowest score wins this one.'),
+        h('p.soft', {}, 'Playing another color today? Tap a pawn to change it for this game only.'),
+        !g.end && h('button.main', { id: 'finish', disabled: !w.length, onclick: () => {
+          saveGame(id, { ...g, end: Date.now() }); if (more.voice) more.voice.stop();
+          const ids = w.flatMap(s => s.p); say(`Saved. ${names(ids)}: +${IGC.num(got[ids[0]] || 0)}${ids.length > 1 ? ' each' : ''}.`); go('home');
+        } }, w.length ? 'Save the result' : 'Tap who won to finish'),
+        !!g.end && h('p.soft', {}, 'Anyone can change this. Changes save right away.'),
+        h('button.link.danger', { onclick: () => {
+          saveGame(id, { ...g, gone: true }); go('home');
+          say(`${t.name} was deleted.`, () => saveGame(id, g));
+        } }, 'Delete this game'));
+    };
+
+    /* ---------- Catan dice ---------- */
+    const dicePart = (id, g) => {
+      const rolls = IGC.rolls(st, id), d = IGC.dice(rolls.map(r => r.v)), top = Math.max(3, ...d.counts, ...d.expected) * 1.08;
+      const tap = v => { const r = addRoll(id, v, 'tap'); view.last = r; if (navigator.vibrate) navigator.vibrate(15); };
+      const last = rolls[rolls.length - 1], all = view.all || rolls.length <= 24;
+      return h('section.band.dice', {},
+        h('div.odd', {},
+          h('p.verdict', { 'aria-live': 'polite' }, d.word),
+          h('p', {}, d.percent == null ? `The verdict starts at 8 rolls. ${d.n} so far.`
+            : d.percent < 50 ? `More ordinary than ${IGC.num(Math.min(99.9, Math.floor(1000 - d.percent * 10) / 10))}% of fair games with ${d.n} rolls.`
+              : `Stranger than ${IGC.num(Math.floor(d.percent * 10) / 10)}% of fair games with ${d.n} rolls.`),
+          h('div.meter', { role: 'img', 'aria-label': d.percent == null ? 'No verdict yet' : `${Math.round(d.percent)} out of 100` }, h('i', { style: `left:${d.percent || 0}%`, hidden: d.percent == null })),
+          d.percent != null && d.hot && Math.abs(d.hot.z) > 1 && h('p', {}, `${d.hot.sum} is ${d.hot.z > 0 ? 'running hot' : 'running cold'}: ${d.hot.count} rolled, about ${IGC.num(Math.round(d.hot.expected * 10) / 10)} expected.`)),
+        h('div.chart', { role: 'img', 'aria-label': IGC.SUMS.map((s, i) => `${s}: ${d.counts[i]} rolled, ${d.expected[i].toFixed(1)} expected`).join('. ') },
+          IGC.SUMS.map((s, i) => h('div', { class: s === 7 ? 'seven' : null }, h('b', {}, d.counts[i] || ''),
+            h('span', {}, h('i', { style: `height:${d.counts[i] / top * 100}%` }), h('u', { style: `bottom:${d.expected[i] / top * 100}%` })), h('small', {}, s)))),
+        h('p.key', {}, h('u', {}), 'What fair dice would give'),
+        h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, id: `roll-${v}`, 'aria-label': `Rolled ${v}`, onclick: () => tap(v) }, v)),
+          h('button.undo', { id: 'undo', disabled: !last, onclick: () => saveRoll(last.id, { ...strip(last), gone: true }) }, last ? `Undo ${last.v}` : 'Undo')),
+        more.voice && more.voice.panel({ id, h, redraw: draw, heard: v => addRoll(id, v, 'voice'), over: !!g.end }),
+        rolls.length > 0 && [h('h3', {}, 'Every roll, in order'),
+          h('p.soft', {}, 'Tap one to change it, delete it, or add one that was missed.'),
+          !all && h('button.link', { onclick: () => { view.all = true; draw(); } }, `Show the first ${rolls.length - 24}`),
+          h('div.log', {}, rolls.map((r, i) => (all || i >= rolls.length - 24) && h('button', { class: r.v === 7 ? 'seven' : null, 'aria-label': `Roll ${i + 1}: ${r.v}`, onclick: () => { sheet = { roll: r.id, mode: 'change' }; draw(); } }, h('small', {}, i + 1), r.v)))]);
+    };
+    const rollSheet = () => {
+      const all = IGC.rolls(st, view.id), i = all.findIndex(r => r.id === sheet.roll), r = all[i];
+      if (!r) { sheet = null; return null; }
+      const close = () => { sheet = null; draw(); }, add = sheet.mode === 'add';
+      return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Roll ${i + 1}` },
+        h('h2', {}, add ? `Add a roll after number ${i + 1}` : `Roll ${i + 1} was logged as ${r.v}`),
+        h('p.soft', {}, add ? 'Pick what was rolled.' : `${clock(r.t)}, ${r.how === 'voice' ? 'heard by voice' : r.how === 'late' ? 'added later' : 'tapped'}. Pick the right number to change it.`),
+        h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, 'aria-pressed': add ? null : String(v === r.v), onclick: () => {
+          sheet = null;
+          if (add) { const next = all[i + 1]; addRoll(view.id, v, 'late', next ? (r.t + next.t) / 2 : r.t + 1); say(`Added ${v} after roll ${i + 1}.`); }
+          else if (v !== r.v) { saveRoll(r.id, { ...strip(r), v }); say(`Roll ${i + 1} is now ${v}.`, () => saveRoll(r.id, strip(r))); } else draw();
+        } }, v))),
+        h('div.acts', {},
+          !add && h('button', { onclick: () => { sheet.mode = 'add'; draw(); } }, 'Add a missed roll after this'),
+          !add && h('button.danger', { onclick: () => { sheet = null; saveRoll(r.id, { ...strip(r), gone: true }); say(`Roll ${i + 1} was deleted.`, () => saveRoll(r.id, strip(r))); } }, 'Delete this roll'),
+          h('button', { id: 'close', onclick: close }, 'Close'))));
+    };
+
+    /* ---------- Colors ---------- */
+    const colorSheet = () => {
+      const { color: id, game: gid } = sheet, p = st.player[id], g = gid && st.game[gid];
+      if (!p || gid && !g) { sheet = null; return null; }
+      const now = color(id, g), mates = g ? g.sides.flatMap(s => s.p) : people(false).concat(people(true)).map(([k]) => k);
+      const has = c => mates.find(k => k !== id && color(k, g) === c);
+      const close = () => { sheet = null; draw(); };
+      return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Color for ${p.name}` },
+        h('h2', {}, g ? `${p.name}’s color in this game` : `${p.name}’s color`),
+        h('p.soft', {}, g ? 'This changes only this game. If someone else has that color, the two of you swap.' : 'Used everywhere, and to read Catan boards from photos.'),
+        h('div.dyes', {}, Object.keys(COLORS).map(c => h('button', { 'aria-pressed': String(c === now), id: `dye-${c}`, onclick: () => {
+          sheet = null; const other = has(c);
+          if (c === now) return draw();
+          if (g) saveGame(gid, { ...g, colors: { ...g.colors, [id]: c, ...(other && { [other]: now }) } });
+          else store.put('player', id, { ...p, color: c }, `Player: ${p.name} is ${c}`);
+          say(g && other ? `${p.name} is ${c} and ${name(other)} is ${now} in this game.` : `${p.name} is ${c}${g ? ' in this game' : ''}.`);
+        } }, paint(c), h('span', {}, c[0].toUpperCase() + c.slice(1), has(c) && h('small', {}, name(has(c))))))),
+        h('div.acts', {}, h('button', { id: 'close', onclick: close }, 'Close'))));
+    };
+
+    /* ---------- All games ---------- */
+    const list = () => [h('section.band', {}, h('h1', {}, 'Every game'), games().length ? gameList(games().slice(0, view.n || 40)) : h('p.soft', {}, 'No games yet.'),
+      games().length > (view.n || 40) && h('button.link', { onclick: () => { view.n = (view.n || 40) + 40; draw(); } }, 'Show more'))];
+
+    /* ---------- Rules ---------- */
+    const rules = () => {
+      const saveType = (id, x) => store.put('type', id, x, `Rule: ${x.name} is worth ${x.points}${x.gone ? ' (removed)' : ''}`);
+      const saveRules = r => store.put('set', 'rules', r, 'Rule: how points are shared');
+      const savePlayer = (id, p) => store.put('player', id, p, `Player: ${p.name}${p.away ? ' (away team)' : ''}${p.gone ? ' (removed)' : ''}`);
+      const person = ([id, p]) => h('li', {}, pickColor(id),
+        h('input', { id: `name-${id}`, value: p.name, maxlength: 40, 'aria-label': `Name of ${p.name}`, onchange: e => { const v = e.target.value.trim(); if (v) savePlayer(id, { ...p, name: v }); } }),
+        h('button.quiet', { onclick: () => savePlayer(id, { ...p, away: !p.away }) }, p.away ? 'Move to family' : 'Move to away'),
+        h('button.quiet.danger', { 'aria-label': `Remove ${p.name}`, onclick: () => { savePlayer(id, { ...p, gone: true }); say(`${p.name} was removed. Past games keep the name.`, () => savePlayer(id, p)); } }, 'Remove'));
+      return [h('section.band', {}, h('h1', {}, 'Rules and players'),
+        h('h2', {}, 'What each game is worth'),
+        h('p.soft', {}, 'Changing a rule updates every past game too.'),
+        h('ul.edit', {}, Object.entries(st.type).filter(([, x]) => !x.gone).map(([id, x]) => h('li', {},
+          h('input', { id: `type-${id}`, value: x.name, maxlength: 40, 'aria-label': `Name of ${x.name}`, onchange: e => { const v = e.target.value.trim(); if (v) saveType(id, { ...x, name: v }); } }),
+          h('input.n', { id: `worth-${id}`, type: 'number', inputmode: 'decimal', min: 0, max: 100, step: 'any', value: x.points, 'aria-label': `Points for ${x.name}`, onchange: e => { const v = Number(e.target.value); if (e.target.value !== '' && v >= 0) saveType(id, { ...x, points: v }); } }),
+          h('button.quiet', { 'aria-pressed': String(!!x.teams), onclick: () => saveType(id, { ...x, teams: !x.teams }) }, 'Partners'),
+          h('button.quiet', { 'aria-pressed': String(!!x.low), onclick: () => saveType(id, { ...x, low: !x.low }) }, 'Low wins'),
+          h('button.quiet.danger', { 'aria-label': `Remove ${x.name}`, onclick: () => { saveType(id, { ...x, gone: true }); say(`${x.name} was removed from the list. Past games still count.`, () => saveType(id, x)); } }, 'Remove')))),
+        h('form.add', { onsubmit: e => { e.preventDefault(); const f = e.target.elements, v = f.game.value.trim(); if (!v) return; f.game.blur(); saveType(IGC.uid('t'), { name: v.slice(0, 40), points: Number(f.worth.value) || 1 }); } },
+          h('input', { name: 'game', id: 'add-game', placeholder: 'Add a game', 'aria-label': 'New game’s name', maxlength: 40, autocomplete: 'off' }),
+          h('input.n', { name: 'worth', id: 'add-worth', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: 3, 'aria-label': 'Points' }), h('button', {}, 'Add')),
+        h('h2', {}, 'Who earns the points'),
+        h('p.soft', {}, 'Percent of a game’s points for each place. Ties and partners split evenly.'),
+        h('div.shares', {}, ['Winner', '2nd', '3rd'].map((label, i) => h('label', {}, label, h('input.n', { id: `share-${i}`, type: 'number', inputmode: 'decimal', min: 0, max: 100, value: st.rules.shares[i], onchange: e => {
+          const v = Math.min(100, Math.max(0, Number(e.target.value) || 0)); saveRules({ ...st.rules, shares: st.rules.shares.map((x, k) => k === i ? v : x) });
+        } })))),
+        h('label.check', {}, h('input', { type: 'checkbox', id: 'rank-away', ...(st.rules.rankAway && { checked: true }), onchange: e => saveRules({ ...st.rules, rankAway: e.target.checked }) }), 'Rank away team players with the family')),
+      h('section.band', {},
+        h('h2', {}, 'Family'), h('p.soft', {}, 'Tap a pawn to change that player’s color.'), h('ul.edit', {}, people(false).map(person)), addPlayer(false),
+        h('h2', {}, 'Away team'), h('ul.edit', {}, people(true).map(person)), addPlayer(true),
+        h('h2', {}, 'This phone'),
+        h('label.pick', {}, 'Who uses it? Your name goes beside what you log.', h('select', { id: 'me', onchange: e => { store.me = e.target.value; try { localStorage.setItem('igc-me', store.me); } catch (x) { /* fine */ } } },
+          h('option', { value: '' }, 'Nobody in particular'), [...people(false), ...people(true)].map(([, p]) => h('option', { value: p.name, ...(store.me === p.name && { selected: true }) }, p.name)))),
+        h('button.link', { onclick: async () => { store.reset(); await store.sync(); say(store.error ? 'Couldn’t reach the sheet just now.' : 'Everything is fresh from the sheet.'); } }, 'Read the whole sheet again'),
+        more.settings && more.settings(h))];
+    };
+
+    /* ---------- Frame ---------- */
+    const back = to => h('button.link.back', { onclick: () => { if (more.voice) more.voice.stop(); go(to); } }, 'Back');
+    const VIEWS = { home, new: setup, game, games: list, rules };
+    const TABS = [['home', 'Standings'], ['new', 'New game'], ['games', 'Games'], ['rules', 'Rules']];
+    const saved = h('p.saved', { role: 'status' }), page = h('main', {}), over = h('div', {}), toast = h('div.toast', { role: 'status' });
+    const nav = h('nav', { 'aria-label': 'Sections' });
+    root.replaceChildren(h('header', {}, h('b', {}, 'Ix Games Council'), saved), page, nav, over, toast);
+
+    const drawNote = () => {
+      toast.replaceChildren(); toast.hidden = !note;
+      if (note) toast.append(note.text, note.undo ? h('button', { onclick: () => { const u = note.undo; note = null; drawNote(); u(); } }, 'Undo') : '');
+    };
+    const drawSaved = () => {
+      const n = store.pending.length, wait = `${n} ${n === 1 ? 'change' : 'changes'} waiting`;
+      saved.textContent = store.error ? (more.trouble && more.trouble(store.error, n)) || (n ? `Offline, ${wait}` : 'Offline')
+        : n ? 'Saving…' : store.status === 'saved' ? 'Saved' : 'Loading…';
+      saved.className = 'saved' + (store.error ? ' bad' : '');
+    };
+    const typing = () => { const a = document.activeElement; return a && root.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName) && a.type !== 'checkbox'; };
+    const draw = () => {
+      st = store.state; late = false;
+      const keep = document.activeElement && root.contains(document.activeElement) && document.activeElement.id, was = keep && document.activeElement.value;
+      page.className = view.at; page.replaceChildren(...VIEWS[view.at]().flat(9).filter(Boolean));
+      nav.replaceChildren(...TABS.map(([at, label]) => h('button', { 'aria-current': view.at === at ? 'page' : null, onclick: () => { if (more.voice) more.voice.stop(); go(at); } }, label)));
+      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : rollSheet())].filter(Boolean));
+      if (keep) { const e = document.getElementById(keep); if (e) { if (typing() || e.tagName !== 'INPUT') e.focus({ preventScroll: true }); else { e.focus({ preventScroll: true }); if (e.value !== was && was != null) e.value = was; } } }
+      drawSaved();
+    };
+    store.on = quiet => { drawSaved(); if (quiet) return; if (typing()) late = true; else draw(); };
+    root.addEventListener('focusout', () => setTimeout(() => { if (late && !typing()) draw(); }, 0));
+    addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) { sheet = null; draw(); } });
+
+    /* Look for other people's changes: often during a game, rarely otherwise. */
+    const every = more.every || [4000, 25000];
+    let seen = 0;
+    setInterval(() => {
+      if (document.hidden || store.error && store.error !== 'offline') return;
+      const g = view.at === 'game' && st.game[view.id];
+      if (Date.now() - seen >= (g && !g.end ? every[0] : every[1])) { seen = Date.now(); store.sync(); }
+    }, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { seen = Date.now(); store.sync(); } });
+    addEventListener('online', () => store.sync());
+
+    draw(); drawNote(); store.sync();
+    return { go, draw, say, get view() { return view; }, set view(v) { view = v; draw(); }, get draft() { return draft; }, set draft(d) { draft = d; } };
+  };
+}

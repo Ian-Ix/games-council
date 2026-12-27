@@ -1,0 +1,6 @@
+vosk.js is vosk-browser 0.0.8 by Ciaran O'Reilly, unchanged. Apache License 2.0.
+rolls-model.tar.gz is the small US English model from Alpha Cephei (Maven Central,
+com.alphacephei:vosk-model-en:0.3.45). Apache License 2.0. Changed: the general
+language graph (graph/Gr.fst) is replaced by an empty one with the same word list,
+since this app only listens for a short list of phrases. That makes it 24 MB smaller.
+License text: https://www.apache.org/licenses/LICENSE-2.0
