@@ -26,7 +26,8 @@ input,select{min-height:44px;width:100%;border:2px solid var(--line);border-radi
 .pawn{stroke:#fff;stroke-width:1.4;paint-order:stroke;overflow:visible;width:22px;height:22px;flex:none;vertical-align:-5px}
 /* standings: a score track with a pawn for each player */
 .board{background:var(--red);color:#fff;padding-bottom:34px}.board small{color:#ffe3dd}
-.season{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin:0 0 16px;font-weight:600}.season select{color:var(--ink);width:auto;flex:1 1 170px;max-width:320px;font-weight:700;border-color:transparent}.board h1:has(+p){margin-bottom:6px}.board h1+p{margin-bottom:18px}
+.season{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin:0 0 16px;font-weight:600}.season select{color:var(--ink);width:auto;flex:1 1 170px;max-width:320px;font-weight:700;border-color:transparent}.season+.chips{margin:-4px 0 18px}.board .chip{flex:1 1 0;max-width:220px;justify-content:center;border-color:transparent}.board .chip:not([aria-pressed=true]){background:#9e2314;color:#fff}.waiting{list-style:none;margin:0;padding:0;display:grid;gap:8px}.waiting li{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.waiting b{font-size:19px}
+.board h1:has(+p){margin-bottom:6px}.board h1+p{margin-bottom:8px}.board p:has(+.lanes){margin-bottom:18px}
 .lanes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .lanes li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:end}
 .lanes .who{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.lanes b{font-size:19px}

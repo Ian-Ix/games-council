@@ -122,18 +122,30 @@ const IGC = {};
   /* All time, or one season when its key is given. */
   IGC.standings = (st, season) => {
     const t = {};
-    Object.keys(st.player).forEach(id => { t[id] = { id, points: 0, wins: 0, games: 0 }; });
+    Object.keys(st.player).forEach(id => { t[id] = { id, points: 0, wins: 0, games: 0, fair: 0 }; });
     Object.values(st.game).forEach(g => {
       const type = st.type[g.type];
       if (g.gone || !g.end || !type || season && IGC.seasonOf(g.t).key !== season) return;
       const pts = IGC.award(g, type, st.rules);
+      const fair = Object.values(pts).reduce((a, b) => a + b, 0) / g.sides.flatMap(s => s.p).length; // what an average player gets from this game
       g.sides.forEach(s => s.p.forEach(id => {
         if (!t[id]) return;
-        t[id].games++; t[id].points += pts[id] || 0; if (s.won) t[id].wins++;
+        t[id].games++; t[id].fair += fair; t[id].points += pts[id] || 0; if (s.won) t[id].wins++;
       }));
     });
     return Object.values(t).filter(x => !st.player[x.id].gone || x.games)
       .sort((a, b) => b.points - a.points || b.wins - a.wins || st.player[a.id].name.localeCompare(st.player[b.id].name));
+  };
+  /* The rating: points against a fair share of the same games. 100 is average, and the extra
+     points on both sides keep it near 100 until someone has played a good number of games.
+     Nobody is ranked before playing a third of the finished games; `short` is how many are missing. */
+  const EXTRA = 10;
+  IGC.ratings = (st, season) => {
+    const total = Object.values(st.game).filter(g => !g.gone && g.end && st.type[g.type] && (!season || IGC.seasonOf(g.t).key === season)).length;
+    const need = Math.max(1, Math.ceil(total / 3));
+    const list = IGC.standings(st, season).map(x => ({ ...x, rating: Math.round((x.points + EXTRA) / (x.fair + EXTRA) * 100), exact: (x.points + EXTRA) / (x.fair + EXTRA), short: Math.max(0, need - x.games) }))
+      .sort((a, b) => b.exact - a.exact); // the sort is stable, so equal ratings keep the order of the standings
+    return { total, need, ranked: list.filter(x => !x.short), waiting: list.filter(x => x.short && !st.player[x.id].gone) };
   };
   IGC.rolls = (st, gid) => Object.entries(st.roll).filter(([, r]) => r.g === gid && !r.gone)
     .map(([id, r]) => ({ id, ...r })).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));

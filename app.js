@@ -32,6 +32,7 @@
     let st = store.state, view = { at: 'home' }, sheet = null, note = null, noteTimer, late = false;
     let draft = null; // the game being set up
     let board = null; // the season on the standings: null is the current one, 'all' is all time
+    let by = 'points'; // how the standings rank: 'points' or 'rating'
     try { store.me = localStorage.getItem('igc-me') || ''; } catch (e) { store.me = ''; }
 
     const name = id => st.player[id] ? st.player[id].name : 'Someone';
@@ -76,10 +77,10 @@
     };
 
     /* ---------- Standings ---------- */
-    const lanes = (list, top) => h('ol.lanes', {}, list.map((x, i) => h('li', {},
+    const lanes = (list, top, rate) => h('ol.lanes', {}, list.map(x => h('li', {},
       h('span.who', {}, h('b', {}, name(x.id)), h('small', {}, `${x.wins} ${x.wins === 1 ? 'win' : 'wins'} in ${x.games}`)),
-      h('span.lane', { style: `--p:${top ? x.points / top : 0}` }, h('i', {}), pawn(x.id)),
-      h('strong', { 'aria-label': pts(x.points) }, IGC.num(x.points)))));
+      h('span.lane', { style: `--p:${top ? (rate ? x.rating : x.points) / top : 0}` }, h('i', {}), pawn(x.id)),
+      h('strong', { 'aria-label': rate ? `Rating ${x.rating}` : pts(x.points) }, rate ? x.rating : IGC.num(x.points)))));
 
     /* The current season, and every other one that has a finished game. Newest first. */
     const seasons = (...more) => [...new Set([...more.filter(k => k !== 'all'), ...games().filter(([, g]) => g.end).map(([, g]) => IGC.seasonOf(g.t).key)])].sort().reverse().map(IGC.season);
@@ -92,18 +93,24 @@
 
     const home = () => {
       const now = IGC.seasonOf(Date.now()).key, key = board || now, s = key === 'all' ? null : IGC.season(key);
-      const all = IGC.standings(st, s && key), away = x => st.player[x.id].away && !st.rules.rankAway;
+      const away = x => st.player[x.id].away && !st.rules.rankAway, rate = by === 'rating', r = rate && IGC.ratings(st, s && key);
+      const all = rate ? r.ranked : IGC.standings(st, s && key);
       const fam = all.filter(x => !away(x)), out = all.filter(x => away(x) && x.games);
-      const top = Math.max(0, ...all.map(x => x.points)), lead = fam.filter(x => x.points === fam[0].points && x.points);
+      const top = Math.max(0, ...all.map(x => rate ? x.rating : x.points)), lead = fam.filter(x => rate ? x.rating === fam[0].rating : x.points === fam[0].points && x.points);
+      const waiting = rate ? r.waiting.filter(x => !away(x) || x.games) : [];
       const live = games().filter(([, g]) => !g.end), done = games().filter(([, g]) => g.end);
       return [
         h('section.band.board', {},
           h('label.season', {}, 'Rankings for', h('select', { id: 'season', onchange: e => { board = e.target.value === now ? null : e.target.value; e.target.blur(); draw(); } },
             [...seasons(now, key).map(x => [x.key, x.name]), ['all', 'All time']].map(([k, label]) => h('option', { value: k, ...(k === key && { selected: true }) }, label)))),
-          h('h1', {}, headline(s, lead, s && key < now)),
+          h('div.chips', { role: 'group', 'aria-label': 'Rank by' }, [['points', 'Points'], ['rating', 'Rating']].map(([k, label]) => h('button.chip', { id: `by-${k}`, 'aria-pressed': String(by === k), onclick: () => { by = k; draw(); } }, label))),
+          h('h1', {}, rate ? !lead.length ? 'No ratings yet' : lead.length === 1 ? `${name(lead[0].id)} has the top rating` : 'The top rating is shared' : headline(s, lead, s && key < now)),
           s && h('p', {}, `Games from ${s.months}.`),
-          fam.length ? lanes(fam, top) : h('p', {}, store.loaded ? 'No players yet. Add everyone under Rules.' : 'Getting the scores…'),
-          out.length > 0 && [h('h2', {}, 'Away team'), lanes(out, top)]),
+          rate && h('p', {}, '100 is average. Winning at a bigger table counts for more, and playing only a few games keeps you near 100.'),
+          fam.length ? lanes(fam, top, rate) : rate && waiting.length ? null : h('p', {}, store.loaded ? 'No players yet. Add everyone under Rules.' : 'Getting the scores…'),
+          out.length > 0 && [h('h2', {}, 'Away team'), lanes(out, top, rate)],
+          waiting.length > 0 && [h('h2', {}, 'Not ranked yet'), h('p', {}, r.total ? `A rating starts after a third of the games, which is ${r.need} of ${r.total} here.` : 'A rating starts with the first finished game.'),
+            h('ul.waiting', {}, waiting.map(x => h('li', {}, pawn(x.id), h('b', {}, name(x.id)), h('small', {}, `${x.games} played, needs ${x.short} more`))))]),
         h('section.band', {},
           h('button.main', { id: 'new', onclick: () => { draft = null; go('new'); } }, 'Start or log a game'),
           live.length > 0 && [h('h2', {}, 'Being played now'), gameList(live)],

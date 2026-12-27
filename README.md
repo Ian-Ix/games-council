@@ -6,6 +6,10 @@ and track the dice live in Catan and Space Base against what fair dice would giv
 Each year has a fall season (October and November), a winter season (December and the January
 after it) and an off season (February to September), by New York time.
 
+The standings can also rank by a rating: (points earned + 10) / (fair shares + 10) x 100. A game's
+fair share is the points it gives out divided by everyone who played. 100 is average, and players are
+ranked once they have played a third of the finished games.
+
 This is a plain website with no build step. It holds no scores or names: those live in a
 private Google Sheet, behind a passcode. Never commit the family link, the sheet's address,
 the script's address, the passcode, names or scores.
