@@ -17,6 +17,33 @@ const IGC = {};
   /* shares: percent of a game's points for 1st, 2nd and 3rd place */
   IGC.RULES = { shares: [100, 0, 0], rankAway: false };
 
+  /* ---- Colors ----
+     The first six are the ones in a Catan box. Each player has a usual color, and can have
+     others for one kind of game, best first: { catan: ['red', 'green'] } is red, or green when
+     someone else in that game has red. All of it is saved with the player, none of it is here. */
+  const COLORS = IGC.COLORS = { orange: '#f5821f', blue: '#1f6fd6', white: '#ffffff', red: '#d3202a', brown: '#7a4a21', green: '#1f9a4c',
+    black: '#17131c', purple: '#8b3fd1', yellow: '#f7d21e', pink: '#e0529c', teal: '#0f9db0', gray: '#7b8290' };
+  const known = IGC.isColor = c => typeof c === 'string' && Object.prototype.hasOwnProperty.call(COLORS, c);
+  IGC.usualColor = (st, id) => { // the player's own, else one that nobody has picked
+    const own = k => st.player[k] && known(st.player[k].color) ? st.player[k].color : null;
+    if (own(id)) return own(id);
+    const ids = Object.keys(st.player).sort(), used = new Set(ids.map(own)), free = Object.keys(COLORS).filter(x => !used.has(x)), all = free.length ? free : Object.keys(COLORS);
+    return all[Math.max(0, ids.filter(k => !own(k)).indexOf(id)) % all.length];
+  };
+  IGC.wishes = (st, id, type) => { const w = st.player[id] && st.player[id].colors && st.player[id].colors[type]; return Array.isArray(w) ? w.filter(known) : []; };
+  /* Everyone's color in one game. First what was set in that game, then colors for this kind of game
+     (whoever has no second choice goes first), then usual colors, then any that nobody has. */
+  IGC.colorsFor = (st, type, ids, set) => {
+    const out = {}, used = new Set(), give = (id, x) => { out[id] = x; used.add(x); }, left = () => ids.filter(id => !out[id]).sort();
+    ids.forEach(id => { if (set && known(set[id])) give(id, set[id]); });
+    const wish = id => IGC.wishes(st, id, type);
+    left().filter(id => wish(id).length).sort((a, b) => wish(a).length - wish(b).length).forEach(id => { const x = wish(id).find(y => !used.has(y)); if (x) give(id, x); });
+    left().forEach(id => { const x = IGC.usualColor(st, id); if (!used.has(x)) give(id, x); });
+    const box = Object.keys(st.player).sort().flatMap(wish); // colors that this kind of game is known to have
+    left().forEach(id => give(id, [...box, ...Object.keys(COLORS)].find(x => !used.has(x)) || 'gray'));
+    return out;
+  };
+
   /* ---- Seasons ----
      Fall is October and November, winter is December and January, the off season is the rest.
      January belongs to the winter that began the month before. Months go by New York time,

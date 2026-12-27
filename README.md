@@ -14,5 +14,9 @@ This is a plain website with no build step. It holds no scores or names: those l
 private Google Sheet, behind a passcode. Never commit the family link, the sheet's address,
 the script's address, the passcode, names or scores.
 
+When you change a script or the styles, change the number after `?v=` in `index.html` too, so that
+phones don't mix old and new files. The player pictures in `icons.js` are original drawings; who has
+which picture or color is saved in the sheet.
+
 Voice rolls ("rolled eight") are recognized on the phone, and no sound leaves it.
 See `voice/NOTICE.txt` for the parts by others.
