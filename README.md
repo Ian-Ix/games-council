@@ -1,7 +1,10 @@
 # Games Council
 
-A scorekeeper for family game night. Log games, keep lifetime standings, and track Catan
-dice live against what fair dice would give.
+A scorekeeper for family game night. Log games, keep standings by season and for all time,
+and track the dice live in Catan and Space Base against what fair dice would give.
+
+Each year has a fall season (October and November), a winter season (December and the January
+after it) and an off season (February to September), by New York time.
 
 This is a plain website with no build step. It holds no scores or names: those live in a
 private Google Sheet, behind a passcode. Never commit the family link, the sheet's address,

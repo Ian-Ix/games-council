@@ -31,6 +31,7 @@
   IGC.start = ({ store, root, more = {} }) => {
     let st = store.state, view = { at: 'home' }, sheet = null, note = null, noteTimer, late = false;
     let draft = null; // the game being set up
+    let board = null; // the season on the standings: null is the current one, 'all' is all time
     try { store.me = localStorage.getItem('igc-me') || ''; } catch (e) { store.me = ''; }
 
     const name = id => st.player[id] ? st.player[id].name : 'Someone';
@@ -46,8 +47,11 @@
     const paint = c => { const s = svg(PAWN, 'pawn' + (PALE[c] ? ' pale' : '')); s.style.fill = COLORS[c]; return s; };
     const pawn = (id, g) => paint(color(id, g));
     const pickColor = (id, gid) => h('button.dye', { id: `color-${id}`, 'aria-label': `${name(id)} is ${color(id, gid && st.game[gid])}${gid ? ' in this game' : ''}. Change color`, onclick: () => { sheet = { color: id, game: gid }; draw(); } }, pawn(id, gid && st.game[gid]));
-    const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
-    const clock = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const ZONE = 'America/New_York'; // the seasons go by it, so the dates do too
+    const day = t => new Date(t).toLocaleDateString('en-US', { timeZone: ZONE, month: 'short', day: 'numeric', ...(IGC.dateOf(t).slice(0, 4) !== IGC.dateOf(Date.now()).slice(0, 4) && { year: 'numeric' }) });
+    const clock = t => new Date(t).toLocaleTimeString('en-US', { timeZone: ZONE, hour: 'numeric', minute: '2-digit' });
+    const played = g => g.nodate ? IGC.seasonOf(g.t).name : day(g.t);
+    const past = g => !!(g.nodate || g.notime); // logged afterwards, so the hour isn't known
     const pts = n => `${IGC.num(n)} ${n === 1 ? 'point' : 'points'}`;
     const type = g => st.type[g.type] || { name: 'Game', points: 0 };
     const winners = g => g.sides.filter(s => s.won);
@@ -62,10 +66,10 @@
     const strip = o => { const c = { ...o }; delete c.id; return c; };
     const saveGame = (id, g) => {
       const w = winners(g).map(s => names(s.p));
-      store.put('game', id, g, `${g.gone ? 'Deleted: ' : ''}${type(g).name}, ${day(g.t)}: ${g.end ? w.length ? w.join(' and ') + ' won' : 'finished' : 'still playing'}` +
+      store.put('game', id, g, `${g.gone ? 'Deleted: ' : ''}${type(g).name}, ${played(g)}: ${g.end ? w.length ? w.join(' and ') + ' won' : 'finished' : 'still playing'}` +
         (g.sides.some(s => typeof s.score === 'number') ? ` (${g.sides.map(s => names(s.p) + ' ' + (s.score ?? '?')).join(', ')})` : ''));
     };
-    const saveRoll = (id, r) => store.put('roll', id, r, `${r.gone ? 'Deleted roll: ' : ''}${st.game[r.g] ? type(st.game[r.g]).name + ', ' + day(st.game[r.g].t) + ': ' : ''}${r.v}`);
+    const saveRoll = (id, r) => store.put('roll', id, r, `${r.gone ? 'Deleted roll: ' : ''}${st.game[r.g] ? type(st.game[r.g]).name + ', ' + played(st.game[r.g]) + ': ' : ''}${r.v}`);
     const addRoll = (g, v, how, t) => {
       const id = IGC.uid('r'); saveRoll(id, { g, v, t: t || Date.now(), how });
       return id;
@@ -77,14 +81,27 @@
       h('span.lane', { style: `--p:${top ? x.points / top : 0}` }, h('i', {}), pawn(x.id)),
       h('strong', { 'aria-label': pts(x.points) }, IGC.num(x.points)))));
 
+    /* The current season, and every other one that has a finished game. Newest first. */
+    const seasons = (...more) => [...new Set([...more.filter(k => k !== 'all'), ...games().filter(([, g]) => g.end).map(([, g]) => IGC.seasonOf(g.t).key)])].sort().reverse().map(IGC.season);
+    const headline = (s, lead, over) => {
+      const who = lead.length === 1 && name(lead[0].id);
+      if (!s) return !lead.length ? 'Lifetime standings' : who ? `${who} leads the council` : 'The council is tied at the top';
+      const said = s.said, start = said[0].toUpperCase() + said.slice(1);
+      return !lead.length ? over ? `${start} had no points` : `${start} is wide open` : who ? `${who} ${over ? 'won' : 'leads'} ${said}` : `${start} ${over ? 'ended in a tie' : 'is tied at the top'}`;
+    };
+
     const home = () => {
-      const all = IGC.standings(st), away = x => st.player[x.id].away && !st.rules.rankAway;
+      const now = IGC.seasonOf(Date.now()).key, key = board || now, s = key === 'all' ? null : IGC.season(key);
+      const all = IGC.standings(st, s && key), away = x => st.player[x.id].away && !st.rules.rankAway;
       const fam = all.filter(x => !away(x)), out = all.filter(x => away(x) && x.games);
       const top = Math.max(0, ...all.map(x => x.points)), lead = fam.filter(x => x.points === fam[0].points && x.points);
       const live = games().filter(([, g]) => !g.end), done = games().filter(([, g]) => g.end);
       return [
         h('section.band.board', {},
-          h('h1', {}, !lead.length ? 'Lifetime standings' : lead.length === 1 ? `${name(lead[0].id)} leads the council` : 'The council is tied at the top'),
+          h('label.season', {}, 'Rankings for', h('select', { id: 'season', onchange: e => { board = e.target.value === now ? null : e.target.value; e.target.blur(); draw(); } },
+            [...seasons(now, key).map(x => [x.key, x.name]), ['all', 'All time']].map(([k, label]) => h('option', { value: k, ...(k === key && { selected: true }) }, label)))),
+          h('h1', {}, headline(s, lead, s && key < now)),
+          s && h('p', {}, `Games from ${s.months}.`),
           fam.length ? lanes(fam, top) : h('p', {}, store.loaded ? 'No players yet. Add everyone under Rules.' : 'Getting the scores…'),
           out.length > 0 && [h('h2', {}, 'Away team'), lanes(out, top)]),
         h('section.band', {},
@@ -98,14 +115,45 @@
     const gameList = list => h('ul.list', {}, list.map(([id, g]) => {
       const w = winners(g), p = IGC.award(g, type(g), st.rules);
       return h('li', {}, h('button.row', { onclick: () => go('game', { id }) },
-        h('span', {}, h('b', {}, type(g).name), h('small', {}, day(g.t) + (g.end ? '' : `, started ${clock(g.t)}`))),
+        h('span', {}, h('b', {}, type(g).name), h('small', {}, played(g) + (g.end || past(g) ? '' : `, started ${clock(g.t)}`))),
         h('span.end', {}, g.end ? w.map(s => h('span.won', {}, s.p.map(id => pawn(id)), names(s.p))) : h('span', {}, 'Open'),
           !!g.end && w.length > 0 && h('small', {}, `+${IGC.num(p[w[0].p[0]] || 0)}${w.length * w[0].p.length > 1 ? ' each' : ''}`))));
     }));
 
+    /* ---------- When a game was played ---------- */
+    const today = () => IGC.dateOf(Date.now());
+    const freshWhen = (how, g) => ({ how, date: g && !g.nodate ? IGC.dateOf(g.t) : today(), season: IGC.seasonOf(g ? g.t : Date.now()).key });
+    const badWhen = w => w.how === 'date' && (!/^\d{4}-\d\d-\d\d$/.test(w.date) || w.date < '1950' ? 'Pick the day it was played.' : w.date > today() ? 'That day hasn’t come yet.' : '');
+    const setWhen = (g, w) => w.how === 'date' ? IGC.playedOn(g, w.date, Date.now()) : w.how === 'season' ? IGC.playedIn(g, w.season, st) : g;
+    const whenPart = (w, ways) => {
+      const counts = h('p.soft', { role: 'status' }), show = () => { counts.textContent = badWhen(w) || `Counts in ${IGC.seasonOf(Date.parse(w.date + 'T17:00Z')).said}.`; };
+      if (w.how === 'date') show();
+      const oldest = Math.min(Number(today().slice(0, 4)) - 15, Number(w.season.slice(0, 4)));
+      return h('div.when', {},
+        h('div.chips', {}, ways.map(([how, label]) => h('button.chip', { id: `when-${how}`, 'aria-pressed': String(w.how === how), onclick: () => { w.how = how; draw(); } }, label))),
+        w.how === 'date' && [h('input', { type: 'date', id: 'when-day', max: today(), value: w.date, 'aria-label': 'Day it was played', onchange: e => { w.date = e.target.value; show(); } }), counts],
+        w.how === 'season' && [h('select', { id: 'played-in', 'aria-label': 'Season it was played in', onchange: e => { w.season = e.target.value; e.target.blur(); draw(); } },
+          IGC.seasonsSince(oldest, Date.now()).map(x => h('option', { value: x.key, ...(x.key === w.season && { selected: true }) }, x.name))),
+        h('p.soft', {}, `${IGC.season(w.season).months}. The game shows its season in place of a date.`)]);
+    };
+    const whenSheet = () => {
+      const { when: w, game: id } = sheet, g = st.game[id];
+      if (!g) { sheet = null; return null; }
+      const close = () => { sheet = null; draw(); };
+      return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'When it was played' },
+        h('h2', {}, 'When was it played?'), whenPart(w, [['date', 'On a day'], ['season', 'Just the season']]),
+        h('div.acts', {}, h('button.main', { id: 'save-when', onclick: () => {
+          if (badWhen(w)) return; // the line under the day says why
+          const next = setWhen(g, w); sheet = null;
+          if (next === g) return draw();
+          saveGame(id, next); say(`${type(g).name} is now in ${IGC.seasonOf(next.t).said}.`, () => saveGame(id, g));
+        } }, 'Save'), h('button', { id: 'close', onclick: close }, 'Close'))));
+    };
+
     /* ---------- Start a game ---------- */
     const setup = () => {
       draft = draft || { type: null, sides: [] };
+      draft.when = draft.when || freshWhen('now');
       const d = draft, t = d.type && st.type[d.type], inn = id => d.sides.findIndex(s => s.includes(id));
       const chip = ([id, p]) => {
         const at = inn(id), on = at >= 0;
@@ -130,11 +178,14 @@
         h('div.chips', {}, people(false).map(chip)),
         people(true).length > 0 && [h('h3', {}, 'Away team'), h('div.chips', {}, people(true).map(chip))],
         addPlayer(true),
+        h('h2', {}, 'When was it played?'),
+        whenPart(d.when, [['now', 'Playing now'], ['date', 'On a day'], ['season', 'Just the season']]),
         h('button.main', { id: 'begin', disabled: !ready, onclick: () => {
+          const no = badWhen(d.when); if (no) return say(no);
           const id = IGC.uid('g');
-          saveGame(id, { type: d.type, t: Date.now(), end: 0, sides: d.sides.map(p => ({ p, score: null, won: false })) });
+          saveGame(id, setWhen({ type: d.type, t: d.when.how === 'now' ? Date.now() : 0, end: 0, sides: d.sides.map(p => ({ p, score: null, won: false })) }, d.when));
           draft = null; go('game', { id });
-        } }, ready ? `Start ${t.name}` : 'Pick a game and at least two players'))];
+        } }, ready ? `${d.when.how === 'now' ? 'Start' : 'Log'} ${t.name}` : 'Pick a game and at least two players'))];
     };
     const addPlayer = away => h('form.add', { onsubmit: e => {
       e.preventDefault(); const f = e.target.elements.who, v = f.value.trim(); if (!v) return;
@@ -150,8 +201,9 @@
       const t = type(g);
       return [h('section.band.top', {}, back('home'),
         h('h1', {}, t.name),
-        h('p.soft', {}, `${day(g.t)}, ${clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`)),
-        t.dice && dicePart(id, g), result(id, g, t)];
+        h('p.soft', {}, `${played(g)}${past(g) ? '' : ', ' + clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`),
+        h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played')),
+        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), result(id, g, t)];
     };
     const result = (id, g, t) => {
       const set = (i, part) => saveGame(id, { ...g, sides: g.sides.map((s, k) => k === i ? { ...s, ...part } : s) });
@@ -175,7 +227,8 @@
         t.low && h('p.soft', {}, 'Lowest score wins this one.'),
         h('p.soft', {}, 'Playing another color today? Tap a pawn to change it for this game only.'),
         !g.end && h('button.main', { id: 'finish', disabled: !w.length, onclick: () => {
-          saveGame(id, { ...g, end: Date.now() }); if (more.voice) more.voice.stop();
+          saveGame(id, { ...g, end: past(g) ? g.t : Date.now() }); if (more.voice) more.voice.stop();
+          const season = IGC.seasonOf(g.t).key; board = season === IGC.seasonOf(Date.now()).key ? null : season; // show the standings it changed
           const ids = w.flatMap(s => s.p); say(`Saved. ${names(ids)}: +${IGC.num(got[ids[0]] || 0)}${ids.length > 1 ? ' each' : ''}.`); go('home');
         } }, w.length ? 'Save the result' : 'Tap who won to finish'),
         !!g.end && h('p.soft', {}, 'Anyone can change this. Changes save right away.'),
@@ -185,7 +238,7 @@
         } }, 'Delete this game'));
     };
 
-    /* ---------- Catan dice ---------- */
+    /* ---------- Dice: every game with `dice` in its rules ---------- */
     const dicePart = (id, g) => {
       const rolls = IGC.rolls(st, id), d = IGC.dice(rolls.map(r => r.v)), top = Math.max(3, ...d.counts, ...d.expected) * 1.08;
       const tap = v => { const r = addRoll(id, v, 'tap'); view.last = r; if (navigator.vibrate) navigator.vibrate(15); };
@@ -216,7 +269,7 @@
       const close = () => { sheet = null; draw(); }, add = sheet.mode === 'add';
       return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Roll ${i + 1}` },
         h('h2', {}, add ? `Add a roll after number ${i + 1}` : `Roll ${i + 1} was logged as ${r.v}`),
-        h('p.soft', {}, add ? 'Pick what was rolled.' : `${clock(r.t)}, ${r.how === 'voice' ? 'heard by voice' : r.how === 'late' ? 'added later' : 'tapped'}. Pick the right number to change it.`),
+        h('p.soft', {}, add ? 'Pick what was rolled.' : `${{ voice: 'Heard by voice', late: 'Added later' }[r.how] || 'Tapped'}${past(st.game[view.id]) ? '' : ` at ${clock(r.t)}`}. Pick the right number to change it.`),
         h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, 'aria-pressed': add ? null : String(v === r.v), onclick: () => {
           sheet = null;
           if (add) { const next = all[i + 1]; addRoll(view.id, v, 'late', next ? (r.t + next.t) / 2 : r.t + 1); say(`Added ${v} after roll ${i + 1}.`); }
@@ -313,7 +366,7 @@
       const keep = document.activeElement && root.contains(document.activeElement) && document.activeElement.id, was = keep && document.activeElement.value;
       page.className = view.at; page.replaceChildren(...VIEWS[view.at]().flat(9).filter(Boolean));
       nav.replaceChildren(...TABS.map(([at, label]) => h('button', { 'aria-current': view.at === at ? 'page' : null, onclick: () => { if (more.voice) more.voice.stop(); go(at); } }, label)));
-      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : rollSheet())].filter(Boolean));
+      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
       if (keep) { const e = document.getElementById(keep); if (e) { if (typing() || e.tagName !== 'INPUT') e.focus({ preventScroll: true }); else { e.focus({ preventScroll: true }); if (e.value !== was && was != null) e.value = was; } } }
       drawSaved();
     };

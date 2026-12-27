@@ -8,7 +8,7 @@ const IGC = {};
   /* ---- Games and what each is worth. Change these in the app, under Rules. ---- */
   IGC.TYPES = {
     catan: { name: 'Catan', points: 5, dice: true },
-    spacebase: { name: 'Space Base', points: 4 },
+    spacebase: { name: 'Space Base', points: 4, dice: true },
     mayi: { name: 'May I', points: 5, low: true },
     sequence: { name: 'Sequence', points: 2, teams: true },
     bohnanza: { name: 'Bohnanza', points: 2 },
@@ -16,6 +16,40 @@ const IGC = {};
   };
   /* shares: percent of a game's points for 1st, 2nd and 3rd place */
   IGC.RULES = { shares: [100, 0, 0], rankAway: false };
+
+  /* ---- Seasons ----
+     Fall is October and November, winter is December and January, the off season is the rest.
+     January belongs to the winter that began the month before. Months go by New York time,
+     so every phone agrees. A key is the year and the season's order in it: '2026-2'. */
+  const NY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' });
+  const ymd = t => { const p = {}; NY.formatToParts(t).forEach(x => { p[x.type] = Number(x.value); }); return [p.year, p.month, p.day]; };
+  const START = [1, 9, 11]; // February, October, December
+  IGC.dateOf = t => ymd(t).map((x, i) => String(x).padStart(i ? 2 : 4, '0')).join('-');
+  IGC.season = key => {
+    const [y, k] = key.split('-').map(Number), name = `${['Off season', 'Fall', 'Winter'][k]} ${y}`;
+    return { key, name, said: k ? name : `the ${y} off season`, start: Date.UTC(y, START[k], 1, 6), // just after midnight in New York
+      months: [`February to September ${y}`, `October and November ${y}`, `December ${y} and January ${y + 1}`][k] };
+  };
+  IGC.seasonOf = t => { const [y, m] = ymd(t); return IGC.season(m === 1 ? `${y - 1}-2` : `${y}-${m === 12 ? 2 : m > 9 ? 1 : 0}`); };
+  /* Every season from the current one back to a year, newest first. */
+  IGC.seasonsSince = (year, now) => {
+    const out = [], last = IGC.seasonOf(now).key;
+    for (let y = Number(last.slice(0, 4)); y >= year; y--) for (const k of [2, 1, 0]) if (`${y}-${k}` <= last) out.push(IGC.season(`${y}-${k}`));
+    return out;
+  };
+  /* When a past game was played. `nodate`: only its season is known, and t is a stand-in time in that season.
+     `notime`: the day is known and the hour isn't. */
+  IGC.playedOn = (g, date, now) => {
+    const { nodate, notime, ...rest } = g, [y, m, d] = date.split('-').map(Number), t = Math.min(Date.UTC(y, m - 1, d, 17), now);
+    return !nodate && g.t && IGC.dateOf(g.t) === date ? g : { ...rest, t, notime: true, end: g.end ? t : 0 };
+  };
+  IGC.playedIn = (g, key, st) => {
+    if (g.nodate && IGC.seasonOf(g.t).key === key) return g;
+    const { notime, ...rest } = g, start = IGC.season(key).start;
+    const others = Object.values(st.game).filter(x => x.nodate && !x.gone && IGC.seasonOf(x.t).key === key).map(x => x.t);
+    const t = others.length ? Math.max(...others) + 60000 : start; // later entries sort after earlier ones
+    return { ...rest, t, nodate: true, end: g.end ? t : 0 };
+  };
 
   /* ---- Dice ---- */
   IGC.SUMS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -85,12 +119,13 @@ const IGC = {};
     });
     return out;
   };
-  IGC.standings = st => {
+  /* All time, or one season when its key is given. */
+  IGC.standings = (st, season) => {
     const t = {};
     Object.keys(st.player).forEach(id => { t[id] = { id, points: 0, wins: 0, games: 0 }; });
     Object.values(st.game).forEach(g => {
       const type = st.type[g.type];
-      if (g.gone || !g.end || !type) return;
+      if (g.gone || !g.end || !type || season && IGC.seasonOf(g.t).key !== season) return;
       const pts = IGC.award(g, type, st.rules);
       g.sides.forEach(s => s.p.forEach(id => {
         if (!t[id]) return;

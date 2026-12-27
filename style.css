@@ -26,6 +26,7 @@ input,select{min-height:44px;width:100%;border:2px solid var(--line);border-radi
 .pawn{stroke:#fff;stroke-width:1.4;paint-order:stroke;overflow:visible;width:22px;height:22px;flex:none;vertical-align:-5px}
 /* standings: a score track with a pawn for each player */
 .board{background:var(--red);color:#fff;padding-bottom:34px}.board small{color:#ffe3dd}
+.season{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin:0 0 16px;font-weight:600}.season select{color:var(--ink);width:auto;flex:1 1 170px;max-width:320px;font-weight:700;border-color:transparent}.board h1:has(+p){margin-bottom:6px}.board h1+p{margin-bottom:18px}
 .lanes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .lanes li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:end}
 .lanes .who{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.lanes b{font-size:19px}
@@ -43,6 +44,7 @@ input,select{min-height:44px;width:100%;border:2px solid var(--line);border-radi
 [aria-pressed=true] small{color:#4f3d16}
 .add{display:flex;gap:8px;margin:12px 0 18px}.add button{flex:none;font-weight:600}
 .n{width:84px;flex:none;text-align:right}
+.when{margin-bottom:18px}.when input,.when select{max-width:420px;margin-bottom:8px;-webkit-appearance:none;appearance:none;text-align:left}.when select{-webkit-appearance:auto;appearance:auto}.when p{margin:0}
 /* dice */
 .game .top{padding-bottom:6px}.game .top h1{margin-bottom:4px}.game .top p{margin-bottom:8px}.game .dice{padding-top:18px}.game .result{padding-top:20px}
 .dice{background:var(--plum);color:#fff;--soft:#cdbbd8;--line:#4d3560;--tile:#472a59;--bg:#2b1238}
