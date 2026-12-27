@@ -86,7 +86,7 @@ IGC.rideView = ({ h, store, state, view, draw, say, icon, pawn, paint, name, nam
     const st = state(), r = R.read(st, gid), v = view(); if (!r) return null;
     if (!r.has && !v.ride && (g.end || g.nodate || g.notime)) return h('section.band.ride', {}, h('button.link', { id: 'ride-add', onclick: () => { v.ride = true; draw(); } }, 'Add the board and tickets'));
     const n = g.sides.length, sum = R.score(r.map, r.own, r.cards, n), list = g.sides.map((x, i) => who(g, i)), side = v.side != null && v.side < n ? v.side : null, sel = { side, card: side == null ? null : v.card };
-    const pick = i => { v.side = i; v.card = null; draw(); }, one = i => g.sides[i].p.map(id => [pawn(id, g), icon(id)]);
+    const pick = i => { v.side = i; v.card = null; draw(); }, one = i => g.sides[i].p.map(id => [pawn(id, g), icon(id, g)]);
     const doubts = R.doubts(r.map, r.own, r.cards, n, list, r.marks);
     const x = side != null && sum.sides[side], plus = k => k ? (k < 0 ? '−' : '+') + Math.abs(k) : '0';
     const seeCard = k => { v.card = v.card === k ? null : k; draw(); };
@@ -131,7 +131,7 @@ IGC.rideView = ({ h, store, state, view, draw, say, icon, pawn, paint, name, nam
       const p = m.pairs.find(x => x.id === q.pair), last = p.tracks.length - 1;
       return dialog(between(m, p.a, p.b), h('p.soft', {}, `${trains(p.n)}, ${m.points[p.n]} ${m.points[p.n] === 1 ? 'point' : 'points'}.${last ? ' There are two tracks here.' : ''}`),
         p.tracks.map((id, k) => [last > 0 && h('h3', {}, `${k ? 'Second' : 'First'} track${m.tracks[id].color === 'gray' ? '' : ', ' + m.tracks[id].color}`),
-          h('div.chips', {}, g.sides.map((x, i) => h('button.chip', { id: `own-${k}-${i}`, 'aria-pressed': String(r.own[id] === i), onclick: () => { if (!last) close(true); give(q.game, r, g, id, r.own[id] === i ? null : i); } }, x.p.map(y => [pawn(y, g), icon(y)]), who(g, i))),
+          h('div.chips', {}, g.sides.map((x, i) => h('button.chip', { id: `own-${k}-${i}`, 'aria-pressed': String(r.own[id] === i), onclick: () => { if (!last) close(true); give(q.game, r, g, id, r.own[id] === i ? null : i); } }, x.p.map(y => [pawn(y, g), icon(y, g)]), who(g, i))),
             h('button.chip', { id: `own-${k}-none`, 'aria-pressed': String(r.own[id] == null), onclick: () => { if (!last) close(true); if (r.own[id] != null || r.check.includes(p.id)) give(q.game, r, g, id, null); else draw(); } }, 'Nobody'))]),
         h('div.acts', {}, r.check.includes(p.id) && h('button', { id: 'right', onclick: () => { close(true); saveBoard(q.game, r, { check: r.check.filter(x => x !== p.id) }, `${between(m, p.a, p.b)} checked`); } }, 'It’s right as it is'), end));
     }
