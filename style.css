@@ -84,7 +84,7 @@ nav button{background:none;padding:6px 2px;font-size:15px;font-weight:500;min-he
 .toast{position:fixed;z-index:4;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;background:#fff;color:#21122b;border:2px solid #21122b;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .toast button{background:#21122b;color:#fff;flex:none;font-weight:600}
 .gate{max-width:520px;margin:auto;padding:12vh 20px}.gate form,.gate label{display:grid;gap:10px}.gate .pawn{width:72px;height:72px;fill:var(--red);margin:0 0 10px -8px}.gate p[role=alert]{color:var(--bad);font-weight:600}
-.gate output{overflow-wrap:anywhere;font-size:14px;background:var(--tile);border-radius:10px;padding:12px}
+.gate output{display:block;margin:0 0 10px;overflow-wrap:anywhere;font-size:14px;background:var(--tile);border-radius:10px;padding:12px}
 .setup{margin-top:18px;border-top:2px solid var(--line)}.setup summary{min-height:52px;padding:14px 0;font-weight:700;font-size:19px;cursor:pointer}.setup a{color:inherit}
 .steps{padding-left:24px;margin:0 0 28px}.steps li{margin-bottom:18px;padding-left:4px}.steps .main{margin-top:10px}.steps textarea{width:100%;font:13px/1.4 monospace;margin-top:8px}
 @media(min-width:760px){.pad{grid-template-columns:repeat(6,1fr)}.chart{height:240px}.shade{align-items:center}.sheet{border-radius:18px}}
