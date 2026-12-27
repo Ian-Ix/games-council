@@ -19,13 +19,14 @@ IGC.ICONS = {
     <path fill="#a96f35" d="M9 30c-1 8-1 15 2 21M55 30c1 8 1 15-2 21" />
     <path fill="#fff7ea" d="M32 9c12 0 19 8 20 20 1 14 1 22-3 27-3 3-5 1-7 3-3 3-6 1-10 3-4-2-7 0-10-3-2-2-4 0-7-3-4-5-4-13-3-27 1-12 8-20 20-20z"/>
     <path fill="#dd9f5c" d="M29 12C19 11 13 18 12 29c-.3 5 1 8 4 8 6 0 12-6 13-14zM35 12c10-1 16 6 17 17 .3 5-1 8-4 8-6 0-12-6-13-14z"/>
-    <path fill="#dd9f5c" d="M32 15c-6 0-9-5-8-11 3 1 5 0 8-3 3 3 5 4 8 3 1 6-2 11-8 11z"/><path fill="#f3c48c" d="M32 13c-2 0-3-5-2-9l2-1 2 1c1 4 0 9-2 9z"/>
-    <path fill="#e0418c" d="M32 15c-3-4-9-5-10-3s-1 7 1 8 7-1 9-4c2 3 7 5 9 4s2-6 1-8-7-1-10 3z"/><circle cx="32" cy="15.500" r="2.600" fill="#b5246a"/>
+    <path fill="#dd9f5c" d="M14 19c1-5 4-8 7-10l-1-4c3 0 5 1 7 2l1-4c3 1 5 2 6 4l4-3c1 2 1 4 1 5l5-1c-1 2-1 3-2 4 4 2 7 5 8 9-4-3-8-4-11-4 1 2 1 3 1 5-3-3-5-4-8-4 0 2-1 4-2 5-1-3-3-5-5-5-2 0-3 2-4 4-1-2-1-3 0-5-3 0-5 1-7 2z"/>
+    <path fill="#f0c48e" d="M25 10c2-1 4-1 5 1-2 0-4 1-5 3-1-1-1-3 0-4zM36 9c2-1 5 0 6 3-2-1-4-1-6 0z"/>
     <circle cx="22.500" cy="30" r="4.600" fill="#2a1a16"/><circle cx="41.500" cy="30" r="4.600" fill="#2a1a16"/><circle cx="24" cy="28.500" r="1.500" fill="#fff"/><circle cx="43" cy="28.500" r="1.500" fill="#fff"/>
     <path fill="#fff" d="M32 33c-3 0-6 1-9 4-5 4-7 11-6 17 4-1 6-3 8-5 1 3 3 5 7 5s6-2 7-5c2 2 4 4 8 5 1-6-1-13-6-17-3-3-6-4-9-4z"/>
     <path fill="none" stroke="#dccfbd" stroke-width="1.300" stroke-linecap="round" d="M23 42c-2 3-3 6-3 9M41 42c2 3 3 6 3 9M27 45c-1 1-1 3-2 4M37 45c1 1 1 3 2 4M20 58c0-2 0-3 1-4M44 58c0-2 0-3-1-4"/>
     <path fill="#f0798b" d="M29 45h6v3.500a3 3 0 0 1-6 0z"/>
     <path fill="none" stroke="#2a1a16" stroke-width="1.500" stroke-linecap="round" d="M32 40v3c-1 2-4 2.500-6 1M32 43c1 2 4 2.500 6 1"/>
+    <path fill="#1f6fd6" d="M13 52.500c5 5 12 7 19 7s14-2 19-7l1.500 4c-5.500 5-12.500 7.500-20.500 7.500s-15-2.500-20.500-7.500z"/><circle cx="32" cy="62" r="2.800" fill="#f7c325" stroke="#b9851a" stroke-width=".8"/>
     <path fill="#2a1a16" d="M32 41c-3 0-5-2.500-5-4.500 0-1.500 2-2.500 5-2.500s5 1 5 2.500c0 2-2 4.500-5 4.500z"/>` },
   meatball: { name: 'Meatball on spaghetti', art: `
     <ellipse cx="32" cy="53" rx="30" ry="8.500" fill="#b9c4d6"/><ellipse cx="32" cy="51" rx="30" ry="8.500" fill="#eef3fa"/><ellipse cx="32" cy="50.500" rx="23" ry="5.500" fill="#cfd9e8"/>
@@ -62,18 +63,24 @@ IGC.ICONS = {
     <path fill="#8ed14a" d="M27 22c6 1 10 5 11 10-6-3-13-2-18 3 0-6 2-11 7-13z"/>
     <path fill="none" stroke="#2f7d1f" stroke-width="1.500" stroke-linecap="round" d="M23 36c4-2 9-2 12 0M22 41c4-1 8-1 12 1M21 46c4-1 7-1 10 1"/>
     <path fill="#1f7f8e" d="M20 52c-3 0-4-2-2-4 5 2 11 1 15-2-3 4-8 6-13 6z"/>
-    <path fill="#a58f78" d="M36 3c10 0 16 7 15 16-.6 6-5 9-12 9-9 0-15-4-15-12 0-7 5-13 12-13z"/>
-    <path fill="#c9b79f" d="M37 3c6 0 11 3 13 8-5-3-14-4-20-1 1-4 3-7 7-7z"/>
+    <path fill="#17814a" d="M36 3c10 0 16 7 15 16-.6 6-5 9-12 9-9 0-15-4-15-12 0-7 5-13 12-13z"/>
+    <path fill="#3fae6e" d="M37 3c6 0 11 3 13 8-5-3-14-4-20-1 1-4 3-7 7-7z"/>
     <path fill="#8ed14a" d="M25.500 20c3 5 9 8 15 8-5 3-14 2-17-3z"/>
+    <ellipse cx="35.500" cy="22.600" rx="5.600" ry="4.200" fill="#f47b20" transform="rotate(14 35.500 22.600)"/><ellipse cx="34.600" cy="21.700" rx="2.800" ry="1.700" fill="#ffa95c" transform="rotate(14 34.600 21.700)"/>
     <path fill="#4a4048" d="M47 9c7-1 11 4 10 11-.3 3-2 5-3.500 5-1 0-.5-3-2.500-4-3-1-6-2-6-6 0-3 0-5.500 2-6z"/><path fill="#6d606b" d="M48 11c4-.5 7 2 7 6-2-3-5-4-9-3 0-2 .5-3 2-3z"/>
     <circle cx="39.500" cy="14.500" r="5" fill="#fff"/><circle cx="40" cy="14.500" r="3.100" fill="#241a1e"/><circle cx="41.100" cy="13.400" r="1.100" fill="#fff"/>
     <path fill="none" stroke="#6d606b" stroke-width="2.600" stroke-linecap="round" d="M32 53v4M36 53v4M42 52v5M46 52v5"/>` },
-  foot: { name: 'Foot in a hat', art: `
+  foot: { name: 'Foot in a ball cap', art: `
     <path fill="#e79a6b" d="M62 38v13c0 6-4 9-10 9H18C9 60 3 57 3 51c0-4 3-6 7-7 10-2 21-6 24-15 1-4 0-7 0-10h28z"/>
     <path fill="#f9bf92" d="M60 19v31c0 5-3 7.500-8 7.500H18c-8 0-13-2.500-13-6.500 0-3 2-4.500 6-5.500 11-2 22-6 25-16 1-4 0-7 0-10.500z"/>
     <g fill="#f9bf92" stroke="#d6824f" stroke-width="1.500"><circle cx="9.500" cy="47" r="7.500"/><circle cx="19" cy="49.500" r="5"/><circle cx="26.500" cy="50.500" r="4.400"/><circle cx="33.200" cy="51.300" r="3.900"/><circle cx="39.200" cy="52" r="3.400"/></g>
     <path fill="#fff" stroke="#d6824f" stroke-width=".8" d="M5 45c0-3 2-4.500 4.500-4.500S14 42 14 45c-3 1-6 1-9 0z"/>
     <circle cx="43" cy="29" r="3" fill="#2a1a16"/><circle cx="54" cy="29" r="3" fill="#2a1a16"/><circle cx="44" cy="28" r="1" fill="#fff"/><circle cx="55" cy="28" r="1" fill="#fff"/>
     <path fill="none" stroke="#2a1a16" stroke-width="2" stroke-linecap="round" d="M43 36c3 4 8 4 11 0"/>
-    <path fill="#2b1238" d="M37 2h22l1.500 15h-25z"/><path fill="#d3202a" d="M36 11h24l.6 6H35.400z"/><rect x="29" y="16" width="35" height="5" rx="2.500" fill="#2b1238"/><path fill="#5b3a70" d="M40 3.500h4l-.8 7h-4z"/>` }
+    <path fill="#1f5fc4" d="M36 21C35 8 40 1.500 49.500 1.500S64 8.500 62.800 21z"/>
+    <path fill="#3f82e6" d="M38.500 18C38 9 42 4 48 3.500c-4 4-5.500 9-5.500 14.500z"/>
+    <path fill="none" stroke="#123f8c" stroke-width="1.300" stroke-linecap="round" d="M49.500 3c-4.500 4-6 10-6 16M49.500 3c4.500 4 6.500 10 6.500 16"/>
+    <circle cx="49.500" cy="2" r="2.200" fill="#123f8c"/>
+    <path fill="#123f8c" d="M62.900 18.500c.2 1.200 0 2.700-.4 4H37c-6-.5-12 .5-17.500 4-2 1.200-4-.5-3-2.700C19.500 17.500 28 14.500 37 16.500c8 1.500 17 2 25.900 2z"/>
+    <path fill="#2f6fd6" d="M61.500 19.500c-9 .3-17-.2-24.500-1.500-8-1.300-15 .8-18.300 5.500 5.300-3 11.300-3.700 18.300-3z"/>` }
 };
