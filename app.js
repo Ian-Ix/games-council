@@ -65,7 +65,7 @@
     const people = away => Object.entries(st.player).filter(([, p]) => !p.gone && !!p.away === away).sort((a, b) => a[1].name.localeCompare(b[1].name));
     const games = () => Object.entries(st.game).filter(([, g]) => !g.gone).sort((a, b) => b[1].t - a[1].t);
 
-    const go = (at, more) => { view = { at, ...more }; sheet = null; draw(); scrollTo(0, 0); };
+    const go = (at, more) => { shut(); view = { at, ...more }; draw(); scrollTo(0, 0); };
     const say = (text, undo) => {
       note = { text, undo }; clearTimeout(noteTimer);
       noteTimer = setTimeout(() => { note = null; drawNote(); }, undo ? 8000 : 4000); drawNote();
@@ -85,6 +85,10 @@
     /* Games with a board of their own, where the pieces give the scores. */
     const ride = IGC.ride && IGC.rideView ? IGC.rideView({ h, store, state: () => st, view: () => view, draw: () => draw(), say, icon, pawn, paint, name, names, color, saveGame, more,
       label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, open: q => { sheet = q; draw(); }, close: quiet => { sheet = null; if (!quiet) draw(); } }) : null;
+    /* Games scored by the cards left after each round. */
+    const tally = IGC.tally && IGC.tallyView ? IGC.tallyView({ h, store, state: () => st, view: () => view, draw: () => draw(), say, icon, name, names, saveGame, more,
+      label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, later: () => { late = true; setTimeout(flush, 0); }, open: q => { if (q) { sheet = q; draw(); } return sheet; }, close: quiet => { shut(); if (!quiet) draw(); } }) : null;
+    const shut = () => { const s = sheet; sheet = null; if (s && s.leave) s.leave(); }; // some pop-ups save when they close
 
     /* ---------- Standings ---------- */
     const lanes = (list, top, rate) => h('ol.lanes', {}, list.map(x => h('li', {},
@@ -221,16 +225,16 @@
         h('h1', {}, t.name),
         h('p.soft', {}, `${played(g)}${past(g) ? '' : ', ' + clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`),
         h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played')),
-        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), t.ride && ride && ride.part(id, g), result(id, g, t)];
+        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), t.ride && ride && ride.part(id, g), t.tally && tally && tally.part(id, g), result(id, g, t)];
     };
     const result = (id, raw, t) => {
-      const rides = !!(t.ride && ride), by = rides && ride.winner(id, raw); // who wins by the board
+      const from = t.ride && ride ? ride : t.tally && tally && tally.has(id) ? tally : null, rides = !!from, by = rides && from.winner(id, raw); // who wins by the board or the rounds
       const g = by && !raw.end && !raw.sides.some(s => s.won) ? { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) } : raw;
       const flips = !!by && !!raw.end && raw.sides.some((s, i) => !!s.won !== by.includes(i));
       const set = (i, part) => saveGame(id, { ...g, sides: g.sides.map((s, k) => k === i ? { ...s, ...part } : s) });
       const got = IGC.award(g, t, st.rules), w = winners(g);
       return h('section.band.result', {},
-        h('h2', {}, g.end ? 'Result' : 'Who won?'),
+        h('h2', {}, g.end ? 'Result' : from === tally && tally ? 'Final scores' : 'Who won?'),
         !rides && more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }) }),
         h('ul.sides', {}, g.sides.map((s, i) => h('li', {},
           h('span.who', {}, s.p.map(pid => h('span.one', {}, pickColor(pid, id), icon(pid, st.game[id]), h('b', {}, name(pid)))), got[s.p[0]] ? h('small', {}, `+${IGC.num(got[s.p[0]])}${s.p.length > 1 ? ' each' : ''}`) : null),
@@ -245,14 +249,15 @@
             saveGame(id, { ...g, sides });
           } }),
           h('button.win', { 'aria-pressed': String(!!s.won), onclick: () => view.tie ? set(i, { won: !s.won }) : saveGame(id, { ...g, sides: g.sides.map((x, k) => ({ ...x, won: k === i && !s.won })) }) }, 'Won'),
-          rides && s.typed && h('p.soft.typed', {}, 'Typed by hand.', ride.worked(id, i) != null && [` The board gives ${ride.worked(id, i)}. `, h('button.link', { id: `untype-${i}`, onclick: () => { const { typed, ...x } = raw.sides[i]; saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k === i ? x : y) }); } }, 'Use that')])))),
+          rides && s.typed && h('p.soft.typed', {}, 'Typed by hand.', from.worked(id, i) != null && [` The ${from === tally ? 'rounds give' : 'board gives'} ${from.worked(id, i)}. `, h('button.link', { id: `untype-${i}`, onclick: () => { const { typed, ...x } = raw.sides[i]; saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k === i ? x : y) }); } }, 'Use that')])))),
         flips && h('p', { role: 'alert' }, `By these scores, ${by.map(i => names(raw.sides[i].p)).join(' and ')} ${by.length > 1 ? 'share the win' : 'wins'}. `, h('button.link', { id: 'flip', onclick: () => saveGame(id, { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) }) }, 'Change the winner')),
-        !!by && !raw.end && h('p.soft', {}, 'Scores come from the board and tickets above. Type over any of them if you need to.'),
+        !!by && !raw.end && h('p.soft', {}, from === tally ? 'Scores come from the rounds above, and the lowest total is marked. Save the result after the last round.' : 'Scores come from the board and tickets above. Type over any of them if you need to.'),
+        from === tally && !raw.end && tally.waits(id, raw).length > 0 && h('p.soft', {}, `A round has no score yet for ${tally.waits(id, raw).join(' and ')}.`),
         h('button.link', { 'aria-pressed': String(!!view.tie), onclick: () => { view.tie = !view.tie; draw(); } }, view.tie ? 'Tie: tap everyone who won' : 'It was a tie'),
         t.low && h('p.soft', {}, 'Lowest score wins this one.'),
         h('p.soft', {}, 'Playing another color today? Tap a pawn to change it for this game only.'),
         !g.end && h('button.main', { id: 'finish', disabled: !w.length, onclick: () => {
-          saveGame(id, { ...g, end: past(g) ? g.t : Date.now() }); if (more.voice) more.voice.stop();
+          saveGame(id, (from === tally && tally ? x => tally.keep(id, x) : x => x)({ ...g, end: past(g) ? g.t : Date.now() })); if (more.voice) more.voice.stop();
           const season = IGC.seasonOf(g.t).key; board = season === IGC.seasonOf(Date.now()).key ? null : season; // show the standings it changed
           const ids = w.flatMap(s => s.p); say(`Saved. ${names(ids)}: +${IGC.num(got[ids[0]] || 0)}${ids.length > 1 ? ' each' : ''}.`); go('home');
         } }, w.length ? 'Save the result' : 'Tap who won to finish'),
@@ -377,6 +382,7 @@
           h('input.n', { id: `worth-${id}`, type: 'number', inputmode: 'decimal', min: 0, max: 100, step: 'any', value: x.points, 'aria-label': `Points for ${x.name}`, onchange: e => { const v = Number(e.target.value); if (e.target.value !== '' && v >= 0) saveType(id, { ...x, points: v }); } }),
           h('button.quiet', { 'aria-pressed': String(!!x.teams), onclick: () => saveType(id, { ...x, teams: !x.teams }) }, 'Partners'),
           h('button.quiet', { 'aria-pressed': String(!!x.low), onclick: () => saveType(id, { ...x, low: !x.low }) }, 'Low wins'),
+          x.tally && tally && h('button.quiet', { id: `cards-${id}`, onclick: () => { sheet = { tally: 'worth', type: id }; draw(); } }, 'Card values'),
           h('button.quiet.danger', { 'aria-label': `Remove ${x.name}`, onclick: () => { saveType(id, { ...x, gone: true }); say(`${x.name} was removed from the list. Past games still count.`, () => saveType(id, x)); } }, 'Remove')))),
         h('form.add', { onsubmit: e => { e.preventDefault(); const f = e.target.elements, v = f.game.value.trim(); if (!v) return; f.game.blur(); saveType(IGC.uid('t'), { name: v.slice(0, 40), points: Number(f.worth.value) || 1 }); } },
           h('input', { name: 'game', id: 'add-game', placeholder: 'Add a game', 'aria-label': 'New game’s name', maxlength: 40, autocomplete: 'off' }),
@@ -421,13 +427,17 @@
       const keep = document.activeElement && root.contains(document.activeElement) && document.activeElement.id, was = keep && document.activeElement.value;
       page.className = view.at; page.replaceChildren(...VIEWS[view.at]().flat(9).filter(Boolean));
       nav.replaceChildren(...TABS.map(([at, label]) => h('button', { 'aria-current': view.at === at ? 'page' : null, onclick: () => { if (more.voice) more.voice.stop(); go(at); } }, label)));
-      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
+      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.tally ? tally && tally.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
       if (keep) { const e = document.getElementById(keep); if (e) { if (typing() || e.tagName !== 'INPUT') e.focus({ preventScroll: true }); else { e.focus({ preventScroll: true }); if (e.value !== was && was != null) e.value = was; } } }
       drawSaved();
     };
     store.on = quiet => { drawSaved(); if (quiet) return; if (typing()) late = true; else draw(); };
-    root.addEventListener('focusout', () => setTimeout(() => { if (late && !typing()) draw(); }, 0));
-    addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) { sheet = null; draw(); } });
+    /* Leaving a field redraws, but not between press and release: the button under the finger would be replaced and the tap lost. */
+    let held = false; const flush = () => { if (late && !typing() && !held) draw(); };
+    addEventListener('pointerdown', () => { held = true; }, true);
+    ['pointerup', 'pointercancel'].forEach(x => addEventListener(x, () => { held = false; setTimeout(flush, 0); }, true));
+    root.addEventListener('focusout', () => setTimeout(flush, 0));
+    addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) { shut(); draw(); } });
 
     /* Look for other people's changes: often during a game, rarely otherwise. */
     const every = more.every || [4000, 25000];

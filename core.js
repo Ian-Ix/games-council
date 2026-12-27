@@ -9,7 +9,7 @@ const IGC = {};
   IGC.TYPES = {
     catan: { name: 'Catan', points: 5, dice: true },
     spacebase: { name: 'Space Base', points: 4, dice: true },
-    mayi: { name: 'May I', points: 5, low: true },
+    mayi: { name: 'May I', points: 5, low: true, tally: true },
     sequence: { name: 'Sequence', points: 2, teams: true },
     bohnanza: { name: 'Bohnanza', points: 2 },
     splendor: { name: 'Splendor', points: 3 },
@@ -205,6 +205,7 @@ const IGC = {};
         ...Object.fromEntries(Object.entries(st.type).filter(([k]) => !IGC.TYPES[k])) };
       st.rules = { ...IGC.RULES, ...st.set.rules };
       if (IGC.ride) IGC.ride.fill(st);
+      if (IGC.tally) IGC.tally.fill(st);
       return st;
     }
     /* Shows at once, saves in the background. */

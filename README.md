@@ -22,5 +22,9 @@ Ticket to Ride (North America map) has a redrawn board: tap a route to say who h
 player's tickets, and the scores, longest path and winner follow. `ride.js` holds the map as data and
 the scoring, and `ride-view.js` draws it. The map is our own plain drawing, with no art from the game.
 
+May I is scored by the round: a table with running totals, and each hand entered by tapping its cards or
+typing a score. What each card is worth is set in the app under Rules and saved in the sheet, not here.
+`tally.js` adds up and `tally-view.js` draws. A finished game keeps the card values it was finished with.
+
 Voice rolls ("rolled eight") are recognized on the phone, and no sound leaves it.
 See `voice/NOTICE.txt` for the parts by others.
