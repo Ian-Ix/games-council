@@ -26,5 +26,7 @@ May I is scored by the round: a table with running totals, and each hand entered
 typing a score. What each card is worth is set in the app under Rules and saved in the sheet, not here.
 `tally.js` adds up and `tally-view.js` draws. A finished game keeps the card values it was finished with.
 
+The scoreboard has a Thanksgiving look for fall seasons and a Christmas one for winters, drawn in `themes.js`.
+
 Voice rolls ("rolled eight") are recognized on the phone, and no sound leaves it.
 See `voice/NOTICE.txt` for the parts by others.

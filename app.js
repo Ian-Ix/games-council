@@ -113,8 +113,9 @@
       const top = Math.max(0, ...all.map(x => rate ? x.rating : x.points)), lead = fam.filter(x => rate ? x.rating === fam[0].rating : x.points === fam[0].points && x.points);
       const waiting = rate ? r.waiting.filter(x => !away(x) || x.games) : [];
       const live = games().filter(([, g]) => !g.end), done = games().filter(([, g]) => g.end);
+      const look = s && IGC.look ? IGC.look(key) : null; // Thanksgiving in the fall, Christmas in the winter
       return [
-        h('section.band.board', {},
+        h('section.band.board', { class: `band board${look ? ' themed ' + look.name : ''}`, style: look ? look.style : '' }, look && look.top,
           h('label.season', {}, 'Rankings for', h('select', { id: 'season', onchange: e => { board = e.target.value === now ? null : e.target.value; e.target.blur(); draw(); } },
             [...seasons(now, key).map(x => [x.key, x.name]), ['all', 'All time']].map(([k, label]) => h('option', { value: k, ...(k === key && { selected: true }) }, label)))),
           h('div.chips', { role: 'group', 'aria-label': 'Rank by' }, [['points', 'Points'], ['rating', 'Rating']].map(([k, label]) => h('button.chip', { id: `by-${k}`, 'aria-pressed': String(by === k), onclick: () => { by = k; draw(); } }, label))),
@@ -124,7 +125,7 @@
           fam.length ? lanes(fam, top, rate) : rate && waiting.length ? null : h('p', {}, store.loaded ? 'No players yet. Add everyone under Rules.' : 'Getting the scores…'),
           out.length > 0 && [h('h2', {}, 'Away team'), lanes(out, top, rate)],
           waiting.length > 0 && [h('h2', {}, 'Not ranked yet'), h('p', {}, r.total ? `A rating starts after a third of the games, which is ${r.need} of ${r.total} here.` : 'A rating starts with the first finished game.'),
-            h('ul.waiting', {}, waiting.map(x => h('li', {}, pawn(x.id), icon(x.id), h('b', {}, name(x.id)), h('small', {}, `${x.games} played, needs ${x.short} more`))))]),
+            h('ul.waiting', {}, waiting.map(x => h('li', {}, pawn(x.id), icon(x.id), h('b', {}, name(x.id)), h('small', {}, `${x.games} played, needs ${x.short} more`))))], look && look.foot),
         h('section.band', {},
           h('button.main', { id: 'new', onclick: () => { draft = null; go('new'); } }, 'Start or log a game'),
           live.length > 0 && [h('h2', {}, 'Being played now'), gameList(live)],
