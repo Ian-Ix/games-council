@@ -77,6 +77,10 @@
       return id;
     };
 
+    /* Games with a board of their own, where the pieces give the scores. */
+    const ride = IGC.ride && IGC.rideView ? IGC.rideView({ h, store, state: () => st, view: () => view, draw: () => draw(), say, icon, pawn, paint, name, names, color, saveGame, more,
+      label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, open: q => { sheet = q; draw(); }, close: quiet => { sheet = null; if (!quiet) draw(); } }) : null;
+
     /* ---------- Standings ---------- */
     const lanes = (list, top, rate) => h('ol.lanes', {}, list.map(x => h('li', {},
       h('span.who', {}, icon(x.id), h('b', {}, name(x.id)), h('small', {}, `${x.wins} ${x.wins === 1 ? 'win' : 'wins'} in ${x.games}`)),
@@ -212,18 +216,22 @@
         h('h1', {}, t.name),
         h('p.soft', {}, `${played(g)}${past(g) ? '' : ', ' + clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`),
         h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played')),
-        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), result(id, g, t)];
+        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), t.ride && ride && ride.part(id, g), result(id, g, t)];
     };
-    const result = (id, g, t) => {
+    const result = (id, raw, t) => {
+      const rides = !!(t.ride && ride), by = rides && ride.winner(id, raw); // who wins by the board
+      const g = by && !raw.end && !raw.sides.some(s => s.won) ? { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) } : raw;
+      const flips = !!by && !!raw.end && raw.sides.some((s, i) => !!s.won !== by.includes(i));
       const set = (i, part) => saveGame(id, { ...g, sides: g.sides.map((s, k) => k === i ? { ...s, ...part } : s) });
       const got = IGC.award(g, t, st.rules), w = winners(g);
       return h('section.band.result', {},
         h('h2', {}, g.end ? 'Result' : 'Who won?'),
-        more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }) }),
+        !rides && more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }) }),
         h('ul.sides', {}, g.sides.map((s, i) => h('li', {},
           h('span.who', {}, s.p.map(pid => h('span.one', {}, pickColor(pid, id), icon(pid), h('b', {}, name(pid)))), got[s.p[0]] ? h('small', {}, `+${IGC.num(got[s.p[0]])}${s.p.length > 1 ? ' each' : ''}`) : null),
           h('input', { type: 'number', inputmode: 'decimal', step: 'any', id: `score-${i}`, 'aria-label': `Score for ${names(s.p)}`, placeholder: 'Score', value: s.score ?? '', onchange: e => {
             const v = e.target.value === '' ? null : Number(e.target.value);
+            if (rides) { const { typed, ...x } = raw.sides[i]; return saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k !== i ? y : v == null ? { ...x, score: null } : { ...x, score: v, typed: true }) }); }
             const sides = g.sides.map((x, k) => k === i ? { ...x, score: v } : x);
             if (!g.end && sides.every(x => typeof x.score === 'number')) { // everyone has a score: suggest the winner
               const best = (t.low ? Math.min : Math.max)(...sides.map(x => x.score));
@@ -231,7 +239,10 @@
             }
             saveGame(id, { ...g, sides });
           } }),
-          h('button.win', { 'aria-pressed': String(!!s.won), onclick: () => view.tie ? set(i, { won: !s.won }) : saveGame(id, { ...g, sides: g.sides.map((x, k) => ({ ...x, won: k === i && !s.won })) }) }, 'Won')))),
+          h('button.win', { 'aria-pressed': String(!!s.won), onclick: () => view.tie ? set(i, { won: !s.won }) : saveGame(id, { ...g, sides: g.sides.map((x, k) => ({ ...x, won: k === i && !s.won })) }) }, 'Won'),
+          rides && s.typed && h('p.soft.typed', {}, 'Typed by hand.', ride.worked(id, i) != null && [` The board gives ${ride.worked(id, i)}. `, h('button.link', { id: `untype-${i}`, onclick: () => { const { typed, ...x } = raw.sides[i]; saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k === i ? x : y) }); } }, 'Use that')])))),
+        flips && h('p', { role: 'alert' }, `By these scores, ${by.map(i => names(raw.sides[i].p)).join(' and ')} ${by.length > 1 ? 'share the win' : 'wins'}. `, h('button.link', { id: 'flip', onclick: () => saveGame(id, { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) }) }, 'Change the winner')),
+        !!by && !raw.end && h('p.soft', {}, 'Scores come from the board and tickets above. Type over any of them if you need to.'),
         h('button.link', { 'aria-pressed': String(!!view.tie), onclick: () => { view.tie = !view.tie; draw(); } }, view.tie ? 'Tie: tap everyone who won' : 'It was a tie'),
         t.low && h('p.soft', {}, 'Lowest score wins this one.'),
         h('p.soft', {}, 'Playing another color today? Tap a pawn to change it for this game only.'),
@@ -405,7 +416,7 @@
       const keep = document.activeElement && root.contains(document.activeElement) && document.activeElement.id, was = keep && document.activeElement.value;
       page.className = view.at; page.replaceChildren(...VIEWS[view.at]().flat(9).filter(Boolean));
       nav.replaceChildren(...TABS.map(([at, label]) => h('button', { 'aria-current': view.at === at ? 'page' : null, onclick: () => { if (more.voice) more.voice.stop(); go(at); } }, label)));
-      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
+      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
       if (keep) { const e = document.getElementById(keep); if (e) { if (typing() || e.tagName !== 'INPUT') e.focus({ preventScroll: true }); else { e.focus({ preventScroll: true }); if (e.value !== was && was != null) e.value = was; } } }
       drawSaved();
     };

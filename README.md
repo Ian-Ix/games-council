@@ -18,5 +18,9 @@ When you change a script or the styles, change the number after `?v=` in `index.
 phones don't mix old and new files. The player pictures in `icons.js` are original drawings; who has
 which picture or color is saved in the sheet.
 
+Ticket to Ride (North America map) has a redrawn board: tap a route to say who holds it, add each
+player's tickets, and the scores, longest path and winner follow. `ride.js` holds the map as data and
+the scoring, and `ride-view.js` draws it. The map is our own plain drawing, with no art from the game.
+
 Voice rolls ("rolled eight") are recognized on the phone, and no sound leaves it.
 See `voice/NOTICE.txt` for the parts by others.

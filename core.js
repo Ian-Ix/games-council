@@ -12,7 +12,8 @@ const IGC = {};
     mayi: { name: 'May I', points: 5, low: true },
     sequence: { name: 'Sequence', points: 2, teams: true },
     bohnanza: { name: 'Bohnanza', points: 2 },
-    splendor: { name: 'Splendor', points: 3 }
+    splendor: { name: 'Splendor', points: 3 },
+    tickettoride: { name: 'Ticket to Ride', points: 3, ride: 'usa' }
   };
   /* shares: percent of a game's points for 1st, 2nd and 3rd place */
   IGC.RULES = { shares: [100, 0, 0], rankAway: false };
@@ -203,6 +204,7 @@ const IGC = {};
       st.type = { ...Object.fromEntries(Object.entries(IGC.TYPES).map(([k, v]) => [k, { ...v, ...st.type[k] }])),
         ...Object.fromEntries(Object.entries(st.type).filter(([k]) => !IGC.TYPES[k])) };
       st.rules = { ...IGC.RULES, ...st.set.rules };
+      if (IGC.ride) IGC.ride.fill(st);
       return st;
     }
     /* Shows at once, saves in the background. */
