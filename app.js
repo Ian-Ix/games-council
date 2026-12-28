@@ -118,11 +118,11 @@
       const top = Math.max(0, ...all.map(x => rate ? x.rating : x.points)), lead = fam.filter(x => rate ? x.rating === fam[0].rating : x.points === fam[0].points && x.points);
       const waiting = rate ? r.waiting.filter(x => !away(x) || x.games) : [];
       const live = games().filter(([, g]) => !g.end), done = games().filter(([, g]) => g.end);
-      const look = s && IGC.look ? IGC.look(key) : null; // Thanksgiving in the fall, Christmas in the winter
+      const look = s && IGC.look ? IGC.look(key) : null; // Thanksgiving in the fall, Christmas in the winter, the 4th of July in the off season
       return [
         h('section.band.board', { class: `band board${look ? ' themed ' + look.name : ''}`, style: look ? look.style : '' }, look && look.top,
           h('label.season', {}, 'Rankings for', h('select', { id: 'season', onchange: e => { board = e.target.value === now ? null : e.target.value; e.target.blur(); draw(); } },
-            [...seasons(now, key).map(x => [x.key, x.name]), ['all', 'All time']].map(([k, label]) => h('option', { value: k, ...(k === key && { selected: true }) }, label)))),
+            [...seasons(...IGC.seasonsSince(Number(now.slice(0, 4)) - 1, Date.now()).slice(0, 3).map(x => x.key), key).map(x => [x.key, x.name]), ['all', 'All time']].map(([k, label]) => h('option', { value: k, ...(k === key && { selected: true }) }, label)))),
           h('div.chips', { role: 'group', 'aria-label': 'Rank by' }, [['points', 'Points'], ['rating', 'Rating']].map(([k, label]) => h('button.chip', { id: `by-${k}`, 'aria-pressed': String(by === k), onclick: () => { by = k; draw(); } }, label))),
           h('h1', {}, lead.length === 1 && icon(lead[0].id), rate ? !lead.length ? 'No ratings yet' : lead.length === 1 ? `${name(lead[0].id)} has the top rating` : 'The top rating is shared' : headline(s, lead, s && key < now)),
           s && h('p', {}, `Games from ${s.months}.`),

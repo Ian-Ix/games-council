@@ -40,18 +40,27 @@ h1 .face{width:1.15em;height:1.15em;vertical-align:-.24em;margin-right:.18em;lin
 .lane{--w:calc(18px + (100% - 36px)*var(--p));grid-column:1/-1;position:relative;height:36px;overflow:hidden;border-radius:9px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),var(--rule) calc(10% - 2px) 10%) var(--track)}
 .lane i{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--sun);border-radius:0 18px 18px 0}
 .lane .pawn{position:absolute;width:32px;height:32px;top:2px;left:var(--w);margin-left:-16px;stroke:#fff;stroke-width:1.2}
-/* the fall and winter scoreboards */
+/* the scoreboard's look for each season */
 .fall{--deep:#6a2c0b;--faint:#ffe7cf;--rule:#eedcbd;--track:#fff7e8;background:light-dark(#8f4013,#7a3510)}
 .winter{--deep:#0b3d22;--faint:#dcf2e3;--rule:#d3e2ee;--track:#fbfdff;background:light-dark(#165c34,#124c2b)}
+.july{--deep:#0f2150;--faint:#dde8ff;--rule:#d5dded;--track:#fbfcff;background:light-dark(#1f3f8c,#18316d)}
 .themed{position:relative;overflow:hidden;isolation:isolate;padding-top:62px;padding-bottom:0}.trim{position:absolute;top:0;left:0;width:1920px;max-width:none;height:44px}
 .themed .lane i{width:max(0px,calc(var(--w) - 19px));border-radius:0 5px 5px 0}.themed .lane .pawn{filter:drop-shadow(0 1px 1px #0005)}
 .fall .lane i{background:linear-gradient(90deg,#f7c548,#ee8a1f)}.winter .lane i{background:repeating-linear-gradient(115deg,#d3242f 0 9px,#fff 9px 18px);box-shadow:inset 0 0 0 1.500px #d3242f}
+.july .lane i{background:linear-gradient(90deg,#3565c9 0 22px,transparent 0),repeating-linear-gradient(180deg,#c8202f 0 5.150px,#fff 5.150px 10.300px);box-shadow:inset 0 0 0 1.500px #a51825}
 .scene{position:relative;height:138px;margin:18px calc(-1*max(16px,5vw,calc(50vw - 460px))) 0}.ground{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:44px}.art{position:absolute;bottom:12px;left:50%;width:min(100%,430px);transform:translateX(-50%);overflow:visible}
-.drift{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}.drift i{position:absolute;top:0;height:100%;transform:translateY(calc(var(--at)*100%))}.drift svg{display:block}.winter .drift{opacity:.5}.fall .drift{opacity:.4}
+.drift{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}.drift i{position:absolute;top:0;height:100%;transform:translateY(calc(var(--at)*100%))}.drift svg{display:block}.winter .drift{opacity:.5}
+.wind,.sky{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}.wind{opacity:.85}.wind.over{z-index:1}@media(prefers-reduced-motion:reduce){.wind.over{display:none}}.wind i{position:absolute;left:-40px;transform:translateX(calc(var(--at)*(100vw + 40px)))}.wind b,.wind svg{display:block}.wind .gust{position:absolute;left:0;opacity:0;fill:none;stroke:#ffe7cf;stroke-width:2.500;stroke-linecap:round;stroke-dasharray:0 200}.sky svg{position:absolute;fill:none;opacity:.22}
 @media(prefers-reduced-motion:no-preference){
-.drift i{animation:drift var(--secs) linear infinite;animation-delay:calc(var(--now) - var(--at)*var(--secs))}.fall .drift svg{animation:sway 5s ease-in-out infinite alternate;animation-delay:var(--now)}
+.drift i{animation:drift var(--secs) linear infinite;animation-delay:calc(var(--now) - var(--at)*var(--secs))}
+.wind i{animation:blow var(--secs) cubic-bezier(.35,.12,.6,.9) infinite;animation-delay:calc(var(--now) - var(--at)*var(--secs))}.wind b{animation:toss calc(var(--secs)/3) ease-in-out infinite alternate;animation-delay:var(--now)}.wind i svg{animation:tumble calc(var(--secs)/2.500) linear infinite;animation-delay:var(--now)}.wind .gust{animation:gust var(--secs) ease-in-out infinite;animation-delay:calc(var(--now) - var(--at)*var(--secs))}
+.sway{animation:sway 2.600s ease-in-out infinite alternate;animation-delay:var(--now);transform-box:fill-box;transform-origin:50% 0}.s1{animation-delay:calc(var(--now) - .9s)}.s2{animation-delay:calc(var(--now) - 1.700s)}.s4,.s5{transform-origin:50% 100%;animation-name:lean}.s5{animation-delay:calc(var(--now) - .5s)}
+.sky svg{animation:burst var(--secs) ease-out infinite;animation-delay:calc(var(--now) - var(--at)*var(--secs))}.flag{animation:wave 3s ease-in-out infinite alternate;animation-delay:var(--now)}.smoke{animation:smoke 4s ease-out infinite;animation-delay:var(--now)}
 .bulb{animation:glow 3.200s ease-in-out infinite;animation-delay:var(--now)}.b1{animation-delay:calc(var(--now) - .8s)}.b2{animation-delay:calc(var(--now) - 1.600s)}.b3{animation-delay:calc(var(--now) - 2.400s)}}
-@keyframes drift{from{transform:translateY(-5%)}to{transform:translateY(100%)}}@keyframes sway{from{transform:translateX(-14px) rotate(-40deg)}to{transform:translateX(14px) rotate(50deg)}}@keyframes glow{50%{opacity:.5}}
+@keyframes drift{from{transform:translateY(-5%)}to{transform:translateY(100%)}}@keyframes sway{from{transform:rotate(-9deg)}to{transform:rotate(16deg)}}@keyframes lean{from{transform:rotate(-2deg)}to{transform:rotate(9deg)}}
+@keyframes blow{from{transform:translateX(0)}to{transform:translateX(calc(100vw + 80px))}}@keyframes toss{from{transform:translateY(calc(var(--toss)*-.5))}to{transform:translateY(calc(var(--toss)*.5))}}@keyframes tumble{to{transform:rotate(360deg)}}
+@keyframes gust{0%,8%{opacity:0;stroke-dasharray:0 200;stroke-dashoffset:0;transform:translateX(-60px)}20%{opacity:.6}38%{stroke-dasharray:60 200}55%{opacity:.5;stroke-dasharray:50 200;stroke-dashoffset:-60}70%,to{opacity:0;stroke-dasharray:0 200;stroke-dashoffset:-104;transform:translateX(calc(100vw - 200px))}}
+@keyframes burst{0%{opacity:0;transform:scale(.12)}12%{opacity:.5}34%{opacity:.42;transform:scale(1)}62%,to{opacity:0;transform:scale(1.080) translateY(6px)}}@keyframes wave{from{transform:translate(2px,-101px) skewY(-2.500deg)}to{transform:translate(2px,-101px) skewY(3deg) scaleX(.97)}}@keyframes smoke{from{opacity:0;transform:translateY(6px)}40%{opacity:1}to{opacity:0;transform:translateY(-10px)}}@keyframes glow{50%{opacity:.5}}
 .list,.edit,.sides{list-style:none;margin:0;padding:0}
 .row{display:flex;justify-content:space-between;gap:14px;align-items:center;width:100%;text-align:left;background:none;border-radius:0;border-top:2px solid var(--line);padding:12px 0}
 .row span{display:block}.row small{display:block}.row .end{text-align:right;font-weight:600}

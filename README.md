@@ -26,7 +26,8 @@ May I is scored by the round: a table with running totals, and each hand entered
 typing a score. What each card is worth is set in the app under Rules and saved in the sheet, not here.
 `tally.js` adds up and `tally-view.js` draws. A finished game keeps the card values it was finished with.
 
-The scoreboard has a Thanksgiving look for fall seasons and a Christmas one for winters, drawn in `themes.js`.
+The scoreboard has a look for each season, drawn in `themes.js`: Thanksgiving for fall, Christmas for winter and the
+4th of July for the off season. Everything stays still on phones that ask for less motion.
 
 Games with dice can have a player order. Each roll then goes to the next player, and a turn is timed from one
 player's roll to the next one's, without pauses. `turns.js` works it out and `turns-view.js` draws it.
