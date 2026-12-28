@@ -31,6 +31,8 @@ The scoreboard has a look for each season, drawn in `themes.js`: Thanksgiving fo
 
 Games with dice can have a player order. Each roll then goes to the next player, and a turn is timed from one
 player's roll to the next one's, without pauses. `turns.js` works it out and `turns-view.js` draws it.
+Every other game can have a turn timer with a limit and a button that passes to the next player. Each pass is saved by
+its number, so two phones passing at once count as one.
 
 Voice rolls ("rolled eight") are recognized on the phone, and no sound leaves it.
 See `voice/NOTICE.txt` for the parts by others.

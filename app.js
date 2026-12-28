@@ -89,7 +89,7 @@
     /* Games scored by the cards left after each round. */
     const tally = IGC.tally && IGC.tallyView ? IGC.tallyView({ h, store, state: () => st, view: () => view, draw: () => draw(), say, icon, name, names, saveGame, more,
       label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, later: () => { late = true; setTimeout(flush, 0); }, open: q => { if (q) { sheet = q; draw(); } return sheet; }, close: quiet => { shut(); if (!quiet) draw(); } }) : null;
-    /* Player order and turn times, for games with dice. */
+    /* Player order and turn times: by the rolls in games with dice, with a turn timer in the others. */
     const soft = () => { late = true; setTimeout(flush, 0); }; // redraws, unless someone is typing
     const turns = IGC.turns && IGC.turnsView ? IGC.turnsView({ h, store, state: () => st, view: () => view, draw: Object.assign(() => draw(), { soft }), say, icon, pawn, name, saveGame, saveRoll,
       label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, open: q => { sheet = q; draw(); }, close: quiet => { sheet = null; if (!quiet) draw(); } }) : null;
@@ -231,8 +231,9 @@
         h('h1', {}, t.name),
         h('p.soft', {}, `${played(g)}${past(g) ? '' : ', ' + clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`),
         h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played')),
-        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), t.ride && ride && ride.part(id, g), t.tally && tally && tally.part(id, g), result(id, g, t)];
+        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), !g.end && timing(id, g, t), t.ride && ride && ride.part(id, g), t.tally && tally && tally.part(id, g), result(id, g, t), !!g.end && timing(id, g, t)];
     };
+    const timing = (id, g, t) => !t.dice && turns && turns.timer(id, g, past(g), t);
     const result = (id, raw, t) => {
       const from = t.ride && ride ? ride : t.tally && tally && tally.has(id) ? tally : null, rides = !!from, by = rides && from.winner(id, raw); // who wins by the board or the rounds
       const g = by && !raw.end && !raw.sides.some(s => s.won) ? { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) } : raw;
@@ -263,7 +264,7 @@
         t.low && h('p.soft', {}, 'Lowest score wins this one.'),
         h('p.soft', {}, 'Playing another color today? Tap a pawn to change it for this game only.'),
         !g.end && h('button.main', { id: 'finish', disabled: !w.length, onclick: () => {
-          saveGame(id, (from === tally && tally ? x => tally.keep(id, x) : t.dice && turns ? x => turns.finish(id, x) : x => x)({ ...g, end: past(g) ? g.t : Date.now() })); if (more.voice) more.voice.stop();
+          saveGame(id, [from === tally && tally ? x => tally.keep(id, x) : x => x, turns ? x => turns.finish(id, x) : x => x].reduce((x, f) => f(x), { ...g, end: past(g) ? g.t : Date.now() })); if (more.voice) more.voice.stop();
           const season = IGC.seasonOf(g.t).key; board = season === IGC.seasonOf(Date.now()).key ? null : season; // show the standings it changed
           const ids = w.flatMap(s => s.p); say(`Saved. ${names(ids)}: +${IGC.num(got[ids[0]] || 0)}${ids.length > 1 ? ' each' : ''}.`); go('home');
         } }, w.length ? 'Save the result' : 'Tap who won to finish'),
@@ -453,7 +454,7 @@
     const every = more.every || [4000, 25000];
     let seen = 0;
     setInterval(() => {
-      if (!document.hidden && turns && view.at === 'game' && !sheet) turns.tick(view.id);
+      if (!document.hidden && turns) { if (view.at !== 'game') turns.rest(); else if (!sheet || IGC.turns.timed(st, st.game[view.id] || {})) turns.tick(view.id, !!sheet); }
       if (document.hidden || store.error && store.error !== 'offline') return;
       const g = view.at === 'game' && st.game[view.id];
       if (Date.now() - seen >= (g && !g.end ? every[0] : every[1])) { seen = Date.now(); store.sync(); }

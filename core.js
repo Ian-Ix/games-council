@@ -238,7 +238,7 @@ const IGC = {};
         }
         const left = this.pending.length;
         this.pending = this.pending.filter(r => !this.ops.has(r[0]));
-        this.error = null; this.loaded = true; this.tries = 0;
+        this.error = null; this.loaded = true; this.tries = 0; this.at = Date.now();
         this.status = this.pending.length ? 'saving' : 'saved';
         this.keep(); this.on(!got.rows.length && left === this.pending.length);
         if (this.pending.length) this.again = true;
