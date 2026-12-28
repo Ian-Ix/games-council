@@ -26,16 +26,11 @@
 
   /* A player's picture. Someone without one gets their first letter. */
   const pictures = {};
-  /* Shades of one color for the parts of a picture that match the player's piece. The seams stay visible on every color. */
-  const mix = (c, to, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-  const shades = k => { const c = COLORS[k]; return k === 'white' ? ['#fbfbfd', '#ffffff', '#7d8496', '#e6e9f0'] : k === 'black' ? ['#211c28', '#4b4656', '#8d889a', '#322d3b'] : [c, mix(c, '#ffffff', .3), mix(c, '#000000', .42), mix(c, '#ffffff', .12)]; };
-  const face = (p, dye) => {
+  const face = p => {
     const k = p && p.icon, all = IGC.ICONS || {};
     if (typeof k !== 'string' || !Object.prototype.hasOwnProperty.call(all, k)) return h('span.face.plain', { 'aria-hidden': 'true', 'data-letter': (p && [...p.name][0] || '?').toUpperCase() });
     if (!pictures[k]) { const t = document.createElement('template'); t.innerHTML = `<svg class="face" viewBox="-2 -2 68 68" aria-hidden="true">${all[k].art}</svg>`; pictures[k] = t.content.firstChild; }
-    const pic = pictures[k].cloneNode(true);
-    if (dye) shades(dye).forEach((c, i) => pic.style.setProperty(['--cap', '--cap-shine', '--cap-seam', '--cap-brim'][i], c));
-    return pic;
+    return pictures[k].cloneNode(true);
   };
 
   IGC.start = ({ store, root, more = {} }) => {
@@ -47,7 +42,7 @@
 
     const name = id => st.player[id] ? st.player[id].name : 'Someone';
     const names = ids => ids.map(name).join(' and ');
-    const icon = (id, g) => face(st.player[id], color(id, g)); // in a game, its color there
+    const icon = id => face(st.player[id]); // the same in every game
     const color = (id, g) => g ? IGC.colorsFor(st, g.type, g.sides.flatMap(s => s.p), g.colors)[id] || IGC.usualColor(st, id) : IGC.usualColor(st, id);
     const paint = c => { const s = svg(PAWN, 'pawn' + (PALE[c] ? ' pale' : '')); s.style.fill = COLORS[c]; return s; };
     const pawn = (id, g) => paint(color(id, g));
@@ -190,7 +185,7 @@
           else if (t && t.teams) { const open = d.sides.find(s => s.length < 2); open ? open.push(id) : d.sides.push([id]); }
           else d.sides.push([id]);
           draw();
-        } }, paint(shade(id)), face(p, shade(id)), p.name, t && t.teams && on && h('small', {}, `Team ${at + 1}`));
+        } }, paint(shade(id)), icon(id), p.name, t && t.teams && on && h('small', {}, `Team ${at + 1}`));
       };
       const kinds = Object.entries(st.type).filter(([, x]) => !x.gone);
       const ready = t && d.sides.flat().length > 1 && (!t.teams || d.sides.length > 1);
@@ -344,14 +339,14 @@
         say(g && other ? `${p.name} is ${c} and ${name(other)} is ${now} in this game.` : `${p.name} is ${c}${g ? ' in this game' : ''}.`);
       };
       return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Color for ${p.name}` },
-        h('h2', {}, face(p, wish[0] || now), g ? `${p.name}’s color in this game` : `${p.name}’s color`),
+        h('h2', {}, icon(id), g ? `${p.name}’s color in this game` : `${p.name}’s color`),
         !g && h('label.pick', {}, 'For', h('select', { id: 'color-for', onchange: e => { sheet.kind = e.target.value; e.target.blur(); draw(); } },
           h('option', { value: '' }, 'Every game'), Object.entries(st.type).filter(([, x]) => !x.gone).map(([k, x]) => h('option', { value: k, ...(k === kind && { selected: true }) }, `Only ${x.name}`)))),
         h('p.soft', {}, g ? 'This changes only this game. If someone else has that color, the two of you swap.'
           : kind ? wish.length ? `In ${st.type[kind].name}: ${wish.join(', or if that’s taken ')}. Tap a color to add or remove it.` : `Uses ${now} like everywhere else. Tap a color to use another one in ${st.type[kind].name}, then a second one for when the first is taken.`
             : 'Used in every game that has no color of its own.'),
         h('div.dyes', {}, Object.keys(COLORS).map(c => h('button', { 'aria-pressed': String(kind ? wish.includes(c) : c === now), id: `dye-${c}`, onclick: () => tap(c) },
-          paint(c), h('span', {}, c[0].toUpperCase() + c.slice(1), wish.length > 1 && wish.includes(c) && ` (${wish.indexOf(c) + 1})`, has(c) && h('small', {}, face(st.player[has(c)], c), name(has(c))))))),
+          paint(c), h('span', {}, c[0].toUpperCase() + c.slice(1), wish.length > 1 && wish.includes(c) && ` (${wish.indexOf(c) + 1})`, has(c) && h('small', {}, icon(has(c)), name(has(c))))))),
         h('div.acts', {}, kind && wish.length > 0 && h('button', { id: 'usual', onclick: () => saveWish([]) }, 'Use the usual color'), h('button', { id: 'close', onclick: close }, kind ? 'Done' : 'Close'))));
     };
     const faceSheet = () => {
@@ -367,7 +362,7 @@
       return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Picture for ${p.name}` },
         h('h2', {}, `${p.name}’s picture`), h('p.soft', {}, 'It stays the same in every game.'),
         h('div.faces', {}, [...Object.keys(all), ''].map(k => h('button', { id: `face-${k || 'none'}`, 'aria-pressed': String((p.icon || '') === k), onclick: () => take(k) },
-          face({ name: p.name, icon: k }, color(id)), h('span', {}, k ? all[k].name : 'First letter', others(k) && k && h('small', {}, others(k)))))),
+          face({ name: p.name, icon: k }), h('span', {}, k ? all[k].name : 'First letter', others(k) && k && h('small', {}, others(k)))))),
         h('div.acts', {}, h('button', { id: 'close', onclick: close }, 'Close'))));
     };
 

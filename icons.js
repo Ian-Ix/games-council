@@ -1,5 +1,4 @@
-/* The player pictures, 64 by 64. Which player has which one is saved with the player in the sheet.
-   A part drawn in var(--cap…) takes the color of the player's piece, like the foot's ball cap. */
+/* The player pictures, 64 by 64. Which player has which one is saved with the player in the sheet. */
 'use strict';
 IGC.ICONS = {
   gorilla: { name: 'Silverback gorilla', art: `
@@ -78,10 +77,10 @@ IGC.ICONS = {
     <path fill="#fff" stroke="#d6824f" stroke-width=".8" d="M5 45c0-3 2-4.500 4.500-4.500S14 42 14 45c-3 1-6 1-9 0z"/>
     <circle cx="43" cy="29" r="3" fill="#2a1a16"/><circle cx="54" cy="29" r="3" fill="#2a1a16"/><circle cx="44" cy="28" r="1" fill="#fff"/><circle cx="55" cy="28" r="1" fill="#fff"/>
     <path fill="none" stroke="#2a1a16" stroke-width="2" stroke-linecap="round" d="M43 36c3 4 8 4 11 0"/>
-    <path style="fill:var(--cap,#1f5fc4);stroke:var(--cap-seam,#123f8c)" stroke-width="1.200" d="M36 21C35 8 40 1.500 49.500 1.500S64 8.500 62.800 21z"/>
-    <path style="fill:var(--cap-shine,#3f82e6)" d="M38.500 18C38 9 42 4 48 3.500c-4 4-5.500 9-5.500 14.500z"/>
-    <path style="fill:none;stroke:var(--cap-seam,#123f8c)" stroke-width="1.300" stroke-linecap="round" d="M49.500 3c-4.500 4-6 10-6 16M49.500 3c4.500 4 6.500 10 6.500 16"/>
-    <circle cx="49.500" cy="2" r="2.200" style="fill:var(--cap-seam,#123f8c)"/>
-    <path style="fill:var(--cap-seam,#123f8c)" d="M62.900 18.500c.2 1.200 0 2.700-.4 4H37c-6-.5-12 .5-17.500 4-2 1.200-4-.5-3-2.700C19.500 17.500 28 14.500 37 16.500c8 1.500 17 2 25.900 2z"/>
-    <path style="fill:var(--cap-brim,#2f6fd6)" d="M61.500 19.500c-9 .3-17-.2-24.500-1.500-8-1.300-15 .8-18.300 5.500 5.300-3 11.300-3.700 18.300-3z"/>` }
+    <path fill="#1f5fc4" d="M36 21C35 8 40 1.500 49.500 1.500S64 8.500 62.800 21z"/>
+    <path fill="#3f82e6" d="M38.500 18C38 9 42 4 48 3.500c-4 4-5.500 9-5.500 14.500z"/>
+    <path fill="none" stroke="#123f8c" stroke-width="1.300" stroke-linecap="round" d="M49.500 3c-4.500 4-6 10-6 16M49.500 3c4.500 4 6.500 10 6.500 16"/>
+    <circle cx="49.500" cy="2" r="2.200" fill="#123f8c"/>
+    <path fill="#123f8c" d="M62.900 18.500c.2 1.200 0 2.700-.4 4H37c-6-.5-12 .5-17.500 4-2 1.200-4-.5-3-2.700C19.500 17.500 28 14.500 37 16.500c8 1.500 17 2 25.900 2z"/>
+    <path fill="#2f6fd6" d="M61.500 19.500c-9 .3-17-.2-24.500-1.500-8-1.300-15 .8-18.300 5.500 5.300-3 11.300-3.700 18.300-3z"/>` }
 };
