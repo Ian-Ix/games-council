@@ -78,7 +78,8 @@
     };
     const saveRoll = (id, r) => store.put('roll', id, r, `${r.gone ? 'Deleted roll: ' : ''}${st.game[r.g] ? type(st.game[r.g]).name + ', ' + played(st.game[r.g]) + ': ' : ''}${r.v}`);
     const addRoll = (g, v, how, t) => {
-      const id = IGC.uid('r'); saveRoll(id, { g, v, t: t || Date.now(), how });
+      const by = how !== 'late' && turns && st.type[st.game[g].type]?.dice && turns.upNext(g); // set when someone other than the next player rolls
+      const id = IGC.uid('r'); saveRoll(id, { g, v, t: t || Date.now(), how, ...(by && { by }) });
       return id;
     };
 
@@ -88,6 +89,10 @@
     /* Games scored by the cards left after each round. */
     const tally = IGC.tally && IGC.tallyView ? IGC.tallyView({ h, store, state: () => st, view: () => view, draw: () => draw(), say, icon, name, names, saveGame, more,
       label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, later: () => { late = true; setTimeout(flush, 0); }, open: q => { if (q) { sheet = q; draw(); } return sheet; }, close: quiet => { shut(); if (!quiet) draw(); } }) : null;
+    /* Player order and turn times, for games with dice. */
+    const soft = () => { late = true; setTimeout(flush, 0); }; // redraws, unless someone is typing
+    const turns = IGC.turns && IGC.turnsView ? IGC.turnsView({ h, store, state: () => st, view: () => view, draw: Object.assign(() => draw(), { soft }), say, icon, pawn, name, saveGame, saveRoll,
+      label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, open: q => { sheet = q; draw(); }, close: quiet => { sheet = null; if (!quiet) draw(); } }) : null;
     const shut = () => { const s = sheet; sheet = null; if (s && s.leave) s.leave(); }; // some pop-ups save when they close
 
     /* ---------- Standings ---------- */
@@ -258,7 +263,7 @@
         t.low && h('p.soft', {}, 'Lowest score wins this one.'),
         h('p.soft', {}, 'Playing another color today? Tap a pawn to change it for this game only.'),
         !g.end && h('button.main', { id: 'finish', disabled: !w.length, onclick: () => {
-          saveGame(id, (from === tally && tally ? x => tally.keep(id, x) : x => x)({ ...g, end: past(g) ? g.t : Date.now() })); if (more.voice) more.voice.stop();
+          saveGame(id, (from === tally && tally ? x => tally.keep(id, x) : t.dice && turns ? x => turns.finish(id, x) : x => x)({ ...g, end: past(g) ? g.t : Date.now() })); if (more.voice) more.voice.stop();
           const season = IGC.seasonOf(g.t).key; board = season === IGC.seasonOf(Date.now()).key ? null : season; // show the standings it changed
           const ids = w.flatMap(s => s.p); say(`Saved. ${names(ids)}: +${IGC.num(got[ids[0]] || 0)}${ids.length > 1 ? ' each' : ''}.`); go('home');
         } }, w.length ? 'Save the result' : 'Tap who won to finish'),
@@ -273,6 +278,7 @@
     const dicePart = (id, g) => {
       const rolls = IGC.rolls(st, id), d = IGC.dice(rolls.map(r => r.v)), top = Math.max(3, ...d.counts, ...d.expected) * 1.08;
       const tap = v => { const r = addRoll(id, v, 'tap'); view.last = r; if (navigator.vibrate) navigator.vibrate(15); };
+      const by = turns && turns.owners(id), whose = r => by && by[r.id];
       const last = rolls[rolls.length - 1], all = view.all || rolls.length <= 24;
       return h('section.band.dice', {},
         h('div.odd', {},
@@ -286,13 +292,15 @@
           IGC.SUMS.map((s, i) => h('div', { class: s === 7 ? 'seven' : null }, h('b', {}, d.counts[i] || ''),
             h('span', {}, h('i', { style: `height:${d.counts[i] / top * 100}%` }), h('u', { style: `bottom:${d.expected[i] / top * 100}%` })), h('small', {}, s)))),
         h('p.key', {}, h('u', {}), 'What fair dice would give'),
+        turns && turns.part(id, g),
         h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, id: `roll-${v}`, 'aria-label': `Rolled ${v}`, onclick: () => tap(v) }, v)),
           h('button.undo', { id: 'undo', disabled: !last, onclick: () => saveRoll(last.id, { ...strip(last), gone: true }) }, last ? `Undo ${last.v}` : 'Undo')),
         more.voice && more.voice.panel({ id, h, redraw: draw, heard: v => addRoll(id, v, 'voice'), over: !!g.end }),
         rolls.length > 0 && [h('h3', {}, 'Every roll, in order'),
           h('p.soft', {}, 'Tap one to change it, delete it, or add one that was missed.'),
           !all && h('button.link', { onclick: () => { view.all = true; draw(); } }, `Show the first ${rolls.length - 24}`),
-          h('div.log', {}, rolls.map((r, i) => (all || i >= rolls.length - 24) && h('button', { class: r.v === 7 ? 'seven' : null, 'aria-label': `Roll ${i + 1}: ${r.v}`, onclick: () => { sheet = { roll: r.id, mode: 'change' }; draw(); } }, h('small', {}, i + 1), r.v)))]);
+          h('div.log', {}, rolls.map((r, i) => (all || i >= rolls.length - 24) && h('button', { class: r.v === 7 ? 'seven' : null, 'aria-label': `Roll ${i + 1}: ${r.v}${whose(r) ? `, ${name(whose(r))}` : ''}`, onclick: () => { sheet = { roll: r.id, mode: 'change' }; draw(); } }, h('small', {}, i + 1, whose(r) && icon(whose(r), g)), r.v)))],
+        turns && turns.table(id, g));
     };
     const rollSheet = () => {
       const all = IGC.rolls(st, view.id), i = all.findIndex(r => r.id === sheet.roll), r = all[i];
@@ -306,6 +314,7 @@
           if (add) { const next = all[i + 1]; addRoll(view.id, v, 'late', next ? (r.t + next.t) / 2 : r.t + 1); say(`Added ${v} after roll ${i + 1}.`); }
           else if (v !== r.v) { saveRoll(r.id, { ...strip(r), v }); say(`Roll ${i + 1} is now ${v}.`, () => saveRoll(r.id, strip(r))); } else draw();
         } }, v))),
+        !add && turns && turns.rollPart(view.id, st.game[view.id], r.id, () => { sheet = null; }),
         h('div.acts', {},
           !add && h('button', { onclick: () => { sheet.mode = 'add'; draw(); } }, 'Add a missed roll after this'),
           !add && h('button.danger', { onclick: () => { sheet = null; saveRoll(r.id, { ...strip(r), gone: true }); say(`Roll ${i + 1} was deleted.`, () => saveRoll(r.id, strip(r))); } }, 'Delete this roll'),
@@ -428,7 +437,7 @@
       const keep = document.activeElement && root.contains(document.activeElement) && document.activeElement.id, was = keep && document.activeElement.value;
       page.className = view.at; page.replaceChildren(...VIEWS[view.at]().flat(9).filter(Boolean));
       nav.replaceChildren(...TABS.map(([at, label]) => h('button', { 'aria-current': view.at === at ? 'page' : null, onclick: () => { if (more.voice) more.voice.stop(); go(at); } }, label)));
-      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.tally ? tally && tally.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
+      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.tally ? tally && tally.sheet(sheet) : sheet.turns ? turns && turns.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
       if (keep) { const e = document.getElementById(keep); if (e) { if (typing() || e.tagName !== 'INPUT') e.focus({ preventScroll: true }); else { e.focus({ preventScroll: true }); if (e.value !== was && was != null) e.value = was; } } }
       drawSaved();
     };
@@ -444,6 +453,7 @@
     const every = more.every || [4000, 25000];
     let seen = 0;
     setInterval(() => {
+      if (!document.hidden && turns && view.at === 'game' && !sheet) turns.tick(view.id);
       if (document.hidden || store.error && store.error !== 'offline') return;
       const g = view.at === 'game' && st.game[view.id];
       if (Date.now() - seen >= (g && !g.end ? every[0] : every[1])) { seen = Date.now(); store.sync(); }

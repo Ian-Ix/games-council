@@ -28,5 +28,8 @@ typing a score. What each card is worth is set in the app under Rules and saved 
 
 The scoreboard has a Thanksgiving look for fall seasons and a Christmas one for winters, drawn in `themes.js`.
 
+Games with dice can have a player order. Each roll then goes to the next player, and a turn is timed from one
+player's roll to the next one's, without pauses. `turns.js` works it out and `turns-view.js` draws it.
+
 Voice rolls ("rolled eight") are recognized on the phone, and no sound leaves it.
 See `voice/NOTICE.txt` for the parts by others.
