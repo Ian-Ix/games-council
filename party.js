@@ -173,7 +173,7 @@
   let sound = true; try { sound = localStorage.getItem('igc-fanfare') !== 'off'; } catch (e) { /* on */ }
   let open = null;
   /* who: [{ name, icon, color }], title: 'Ann wins!', game, lines: ['+5 points', …], look: the season's. It must start inside a tap for the sound to play. */
-  const show = ({ who, title, game, lines = [], look = '', quiet = false, sound: ready = null }) => { // sound: one that a tap has already started
+  const show = ({ who, title, game, lines = [], look = '', quiet = false, sound: ready = null, then = null }) => { // sound: one that a tap has already started
     if (open) open.close(true);
     const h = IGC.h, still = matchMedia('(prefers-reduced-motion: reduce)').matches, moves = [], begun = new Set(), kinds = who.map(w => MOVES[w.icon] && IGC.ICONS && IGC.ICONS[w.icon] ? w.icon : 'letter'), C = IGC.COLORS;
     const a = (el, frames, { from, ms, n = 1, ease = 'ease-in-out', o, back = true, hide = false }) => {
@@ -206,10 +206,10 @@
     const close = now => {
       if (over) return; over = true; open = null; clearTimeout(timer); removeEventListener('keydown', key, true); removeEventListener('resize', fit);
       if (ctx) { try { out.gain.setTargetAtTime(0, ctx.currentTime, .08); } catch (e) { /* quiet already */ } setTimeout(() => { out.disconnect(); if (!ready) ctx.close().catch(() => {}); }, 500); }
-      const end = () => { cancelAnimationFrame(frame); moves.forEach(m => m.cancel()); box.remove(); }; if (now || still) return end();
+      let ended = false; const end = () => { if (ended) return; ended = true; cancelAnimationFrame(frame); moves.forEach(m => m.cancel()); box.remove(); if (then && now !== 'stop') then(); }; if (now || still) return end();
       box.style.pointerEvents = 'none'; box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).onfinish = end; setTimeout(end, 400);
     };
     return open = { close, box, paper, moves };
   };
-  IGC.party = { show, play, mixer, get open() { return !!open; }, MOVES: Object.keys(MOVES), END, CLOSE };
+  IGC.party = { show, play, mixer, get open() { return !!open; }, stop: () => open && open.close('stop'), loud: on => { sound = on; try { localStorage.setItem('igc-fanfare', on ? 'on' : 'off'); } catch (e) { /* this time only */ } }, MOVES: Object.keys(MOVES), END, CLOSE };
 }

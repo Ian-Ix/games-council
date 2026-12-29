@@ -122,12 +122,13 @@
             [...seasons(...IGC.seasonsSince(Number(now.slice(0, 4)) - 1, Date.now()).slice(0, 3).map(x => x.key), key).map(x => [x.key, x.name]), ['all', 'All time']].map(([k, label]) => h('option', { value: k, ...(k === key && { selected: true }) }, label)))),
           h('div.chips', { role: 'group', 'aria-label': 'Rank by' }, [['points', 'Points'], ['rating', 'Rating']].map(([k, label]) => h('button.chip', { id: `by-${k}`, 'aria-pressed': String(by === k), onclick: () => { by = k; draw(); } }, label))),
           h('h1', {}, lead.length === 1 && icon(lead[0].id), rate ? !lead.length ? 'No ratings yet' : lead.length === 1 ? `${name(lead[0].id)} has the top rating` : 'The top rating is shared' : headline(s, lead, s && key < now)),
-          s && h('p', {}, `Games from ${s.months}.`),
+          s && h('p', {}, `Games from ${s.months}.`), s && key < now && finale && IGC.finale.over(st, Date.now()).includes(key) && finaleButton(key, 'Play the season finale'),
           rate && h('p', {}, '100 is average. Winning at a bigger table counts for more, and playing only a few games keeps you near 100.'),
           fam.length ? lanes(fam, top, rate) : rate && waiting.length ? null : h('p', {}, store.loaded ? 'No players yet. Add everyone under Rules.' : 'Getting the scores…'),
           out.length > 0 && [h('h2', {}, 'Away team'), lanes(out, top, rate)],
           waiting.length > 0 && [h('h2', {}, 'Not ranked yet'), h('p', {}, r.total ? `A rating starts after a third of the games, which is ${r.need} of ${r.total} here.` : 'A rating starts with the first finished game.'),
             h('ul.waiting', {}, waiting.map(x => h('li', {}, pawn(x.id), icon(x.id), h('b', {}, name(x.id)), h('small', {}, `${x.games} played, needs ${x.short} more`))))], look && look.foot),
+        key === now && lastOver() && h('section.band', {}, finaleButton(lastOver(), `${IGC.season(lastOver()).name} is over. Play the finale`)),
         h('section.band', {},
           h('button.main', { id: 'new', onclick: () => { draft = null; go('new'); } }, 'Start or log a game'), tvButton(),
           live.length > 0 && [h('h2', {}, 'Being played now'), gameList(live)],
@@ -152,6 +153,12 @@
       return IGC.party.show({ sound, who: ids.map(p => ({ name: name(p), icon: st.player[p] && st.player[p].icon, color: color(p, g) })), quiet, game: t.name, look: IGC.look && (IGC.look(s.key) || {}).name || '',
         title: w.length > 1 ? `${all} tie!` : `${all} ${ids.length > 1 ? 'win' : 'wins'}!`, lines: [got > 0 && `+${pts(got)}${ids.length > 1 ? ' each' : ''}`, me && me.points > 0 && (first ? `First place in ${s.said} with ${pts(me.points)}` : `${pts(me.points)} in ${s.said}`)] });
     };
+
+    /* ---------- The season finale (finale.js) ---------- */
+    const finale = IGC.finale && IGC.finaleView && IGC.party ? IGC.finaleView({ h, state: () => st, name, icon, color, look: k => IGC.look ? IGC.look(k) : null, onclose: () => draw() }) : null;
+    const watched = k => { try { return localStorage.getItem('igc-finale-' + k) === 'seen'; } catch (e) { return false; } };
+    const finaleButton = (k, text) => h('button.fin-open', { id: 'finale', onclick: () => finale.play(k) }, svg('M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8', 'line'), text);
+    const lastOver = () => { const k = finale && IGC.finale.over(st, Date.now())[0]; return k && !watched(k) && Date.now() - IGC.season(k).start < 150 * 864e5 && k; }; // offered on the front page until it was played on this phone
 
     /* ---------- TV mode (tv.js) ---------- */
     const tv = IGC.tvView ? IGC.tvView({ h, state: () => st, name, names, icon, color, type, games, past, cheer: (id, g, sound) => cheer(id, g, !sound, sound), onopen: () => lately(), onclose: () => draw(),
