@@ -129,7 +129,7 @@
           waiting.length > 0 && [h('h2', {}, 'Not ranked yet'), h('p', {}, r.total ? `A rating starts after a third of the games, which is ${r.need} of ${r.total} here.` : 'A rating starts with the first finished game.'),
             h('ul.waiting', {}, waiting.map(x => h('li', {}, pawn(x.id), icon(x.id), h('b', {}, name(x.id)), h('small', {}, `${x.games} played, needs ${x.short} more`))))], look && look.foot),
         h('section.band', {},
-          h('button.main', { id: 'new', onclick: () => { draft = null; go('new'); } }, 'Start or log a game'),
+          h('button.main', { id: 'new', onclick: () => { draft = null; go('new'); } }, 'Start or log a game'), tvButton(),
           live.length > 0 && [h('h2', {}, 'Being played now'), gameList(live)],
           h('h2', {}, 'Latest games'),
           done.length ? gameList(done.slice(0, 5)) : h('p.soft', {}, 'Finished games show up here.'),
@@ -145,13 +145,19 @@
     }));
 
     /* ---------- The winner's moment (party.js) ---------- */
-    const cheer = (id, g, quiet) => { // call it from the tap itself, or phones won't let the music play
+    const cheer = (id, g, quiet, sound) => { // call it from the tap itself, or phones won't let the music play
       const t = type(g), w = winners(g), ids = w.flatMap(s => s.p); if (!IGC.party || !ids.length) return null;
       const got = IGC.award(g, t, st.rules)[ids[0]] || 0, all = names(ids).split(' and ').length > 2 ? `${ids.slice(0, -1).map(name).join(', ')} and ${name(ids[ids.length - 1])}` : names(ids);
       const s = IGC.seasonOf(g.t), fam = IGC.standings(st, s.key).filter(x => !st.player[x.id].away || st.rules.rankAway), me = ids.length === 1 && fam.find(x => x.id === ids[0]), first = me && me.points > 0 && fam.every(x => x === me || x.points < me.points);
-      return IGC.party.show({ who: ids.map(p => ({ name: name(p), icon: st.player[p] && st.player[p].icon, color: color(p, g) })), quiet, game: t.name, look: IGC.look && (IGC.look(s.key) || {}).name || '',
+      return IGC.party.show({ sound, who: ids.map(p => ({ name: name(p), icon: st.player[p] && st.player[p].icon, color: color(p, g) })), quiet, game: t.name, look: IGC.look && (IGC.look(s.key) || {}).name || '',
         title: w.length > 1 ? `${all} tie!` : `${all} ${ids.length > 1 ? 'win' : 'wins'}!`, lines: [got > 0 && `+${pts(got)}${ids.length > 1 ? ' each' : ''}`, me && me.points > 0 && (first ? `First place in ${s.said} with ${pts(me.points)}` : `${pts(me.points)} in ${s.said}`)] });
     };
+
+    /* ---------- TV mode (tv.js) ---------- */
+    const tv = IGC.tvView ? IGC.tvView({ h, state: () => st, name, names, icon, color, type, games, past, cheer: (id, g, sound) => cheer(id, g, !sound, sound), onopen: () => lately(), onclose: () => draw(),
+      standings: () => { const now = IGC.season(IGC.seasonOf(Date.now()).key), all = IGC.standings(st, now.key).filter(x => !st.player[x.id].away || st.rules.rankAway || x.games), fam = all.filter(x => !st.player[x.id].away || st.rules.rankAway);
+        return { list: all, title: headline(now, fam.filter(x => x.points && x.points === fam[0].points), false), look: IGC.look ? IGC.look(now.key) : null }; } }) : null;
+    const tvButton = id => tv && h('button.tv-open', { id: 'tv', onclick: () => tv.open(id) }, svg('M4 5h16v11H4zM9 20h6M12 16v4', 'line'), 'Show on a TV');
 
     /* ---------- The box at the bottom: a way back into any game being played, from every screen ---------- */
     const HOURS = 3600000;
@@ -272,7 +278,7 @@
       return [h('section.band.top', {}, back('home'),
         h('h1', {}, t.name),
         h('p.soft', {}, `${played(g)}${past(g) ? '' : ', ' + clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`),
-        h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played')),
+        h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played'), !g.end && !past(g) && tvButton(id)),
         t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), !g.end && timing(id, g, t), t.ride && ride && ride.part(id, g), t.tally && tally && tally.part(id, g), t.pieces && catan && catan.part(id, g), result(id, g, t), !!g.end && timing(id, g, t)];
     };
     const timing = (id, g, t) => !t.dice && turns && turns.timer(id, g, past(g), t);
@@ -489,9 +495,9 @@
       nav.replaceChildren(...TABS.map(([at, label]) => h('button', { 'aria-current': view.at === at ? 'page' : null, onclick: () => { if (more.voice) more.voice.stop(); go(at); } }, label)));
       over.replaceChildren(...[sheet && (sheet.live ? liveSheet() : sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.tally ? tally && tally.sheet(sheet) : sheet.turns ? turns && turns.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
       if (keep) { const e = document.getElementById(keep); if (e) { if (typing() || e.tagName !== 'INPUT') e.focus({ preventScroll: true }); else { e.focus({ preventScroll: true }); if (e.value !== was && was != null) e.value = was; } } }
-      drawLive(); drawSaved();
+      drawLive(); drawSaved(); if (tv && tv.on) tv.draw(lately());
     };
-    store.on = quiet => { drawSaved(); if (quiet) return; if (typing() || leaving) { st = store.state; late = true; } else draw(); }; // someone is typing: draw later, but save onto what is newest
+    store.on = quiet => { drawSaved(); if (quiet) return; if ((typing() || leaving) && !(tv && tv.on)) { st = store.state; late = true; } else draw(); }; // someone is typing: draw later, but save onto what is newest
     /* Leaving a field redraws, but not between press and release: the button under the finger would be replaced and the tap lost. */
     let held = false, leaving = false; const flush = () => { if (late && !typing() && !held) draw(); };
     /* A field reports its change on the way out, before the next field has the focus. Drawing then would take that next field away. */
@@ -509,7 +515,7 @@
       if (!document.hidden && turns) { if (view.at !== 'game') turns.rest(); else if (!sheet || IGC.turns.timed(st, st.game[view.id] || {})) turns.tick(view.id, !!sheet); }
       if (document.hidden || store.error && store.error !== 'offline') return;
       const g = view.at === 'game' && st.game[view.id];
-      if (Date.now() - seen >= (g && !g.end ? every[0] : busyGame ? Math.min(every[1], every[0] * 2.5) : every[1])) { seen = Date.now(); store.sync(); }
+      if (Date.now() - seen >= (g && !g.end || tv && tv.on && busyGame ? every[0] : busyGame ? Math.min(every[1], every[0] * 2.5) : every[1])) { seen = Date.now(); store.sync(); }
     }, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { seen = Date.now(); store.sync(); } });
     addEventListener('online', () => store.sync());
