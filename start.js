@@ -6,7 +6,7 @@
   const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* private browsing */ } };
   const id = decodeURIComponent((location.hash.match(/#s=([^&]+)/) || [])[1] || '') || get('igc-script') || '';
   const url = IGC.scriptUrl(id);
-  const gate = (...kids) => app.replaceChildren(h('main.gate', {}, h('h1', {}, 'Ix Games Council'), kids));
+  const gate = (...kids) => app.replaceChildren(h('main.gate', {}, h('img.logo', { src: 'logo.png', alt: '', width: 640, height: 498 }), h('h1', {}, 'Ix Games Council'), kids));
 
   const askLink = () => {
     const out = h('div', {}), field = h('input', { id: 'address', autocomplete: 'off', placeholder: 'https://script.google.com/macros/s/…' });

@@ -456,7 +456,7 @@
     const nav = h('nav', { 'aria-label': 'Sections' });
     const jump = h('button.jump', { id: 'live', onclick: () => enter(jump.dataset.game) }), others = h('button.others', { id: 'live-more', onclick: () => { sheet = { live: true }; draw(); } });
     const live = h('div.live', { role: 'group', 'aria-label': 'Being played now' }, jump, others); let busyGame = false;
-    root.replaceChildren(h('header', {}, h('b', {}, 'Ix Games Council'), saved), page, live, nav, over, toast);
+    root.replaceChildren(h('header', {}, h('div.brand', {}, h('img', { src: 'logo.png', alt: '', width: 640, height: 498 }), h('b', {}, 'Ix Games Council')), saved), page, live, nav, over, toast);
 
     const drawNote = () => {
       toast.replaceChildren(); toast.hidden = !note;
