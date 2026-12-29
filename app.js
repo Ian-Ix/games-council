@@ -142,6 +142,42 @@
           !!g.end && w.length > 0 && h('small', {}, `+${IGC.num(p[w[0].p[0]] || 0)}${w.length * w[0].p.length > 1 ? ' each' : ''}`))));
     }));
 
+    /* ---------- The box at the bottom: a way back into any game being played, from every screen ---------- */
+    const HOURS = 3600000;
+    const lately = () => { // when each game last had something happen
+      const at = {}, see = (g, t) => { if (typeof t === 'number' && t > (at[g] || 0)) at[g] = t; };
+      Object.entries(st.game).forEach(([id, g]) => see(id, g.t)); Object.values(st.roll).forEach(r => { if (!r.gone) see(r.g, r.t); }); Object.values(st.set).forEach(x => { if (x && x.g && !x.gone) { see(x.g, x.t); see(x.g, x.from); see(x.g, x.to); } });
+      return at;
+    };
+    let touched = {}; // as of the last drawing
+    const playing = () => { // running clocks, then paused ones, then any left for half a day. On a game's own screen: the others, unless they were left lying a while ago
+      const at = touched, here = view.at === 'game' && view.id;
+      return games().filter(([id, g]) => !g.end && !past(g) && id !== here && (!here || Date.now() - at[id] < 12 * HOURS)).map(x => [...x, Date.now() - at[x[0]] > 12 * HOURS ? 2 : (turns && turns.glance(x[0]) || {}).paused ? 1 : 0]).sort((a, b) => a[2] - b[2] || at[b[0]] - at[a[0]]);
+    };
+    const glance = (id, g) => {
+      const fresh = Date.now() - touched[id] < 12 * HOURS, x = turns && turns.glance(id), ago = Date.now() - g.t, since = ago < 12 * HOURS ? IGC.turns ? IGC.turns.clock(Math.max(0, ago)) : clock(g.t) : day(g.t);
+      const all = g.sides.flatMap(s => s.p).map(name), crowd = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all.join('');
+      return { who: x && x.who, line: x ? x.line : crowd, text: x && x.text ? fresh ? x.text : day(touched[id]) : since, state: x && fresh && x.state || '' }; // nobody takes a turn for 12 hours
+    };
+    const glanceRow = (id, g) => { const x = glance(id, g); return [x.who ? icon(x.who) : svg(PAWN, 'mark'), h('span', {}, h('b', {}, type(g).name), h('small', { 'data-line': id }, x.line)), h('strong', { 'data-clock': id, 'data-state': x.state }, x.text)]; };
+    const enter = id => { if (more.voice) more.voice.stop(); go('game', { id }); };
+    const drawLive = () => {
+      touched = lately(); const list = playing(); live.hidden = !list.length; root.classList.toggle('has-live', list.length > 0); busyGame = list.length > 0 && Date.now() - touched[list[0][0]] < 12 * HOURS;
+      if (!list.length) return; const [id, g] = list[0], x = glance(id, g);
+      jump.dataset.game = id; jump.setAttribute('aria-label', `Go to ${type(g).name}. ${x.line}`); jump.replaceChildren(...glanceRow(id, g)); // the button itself stays, so a tap is never lost
+      others.hidden = list.length < 2; others.textContent = `+${list.length - 1}`; others.setAttribute('aria-label', `${list.length - 1} more ${list.length === 2 ? 'game' : 'games'} being played`);
+    };
+    const tickLive = () => document.querySelectorAll('[data-clock]').forEach(e => {
+      const id = e.dataset.clock, g = st.game[id]; if (!g) return; const x = glance(id, g), line = e.parentNode.querySelector('[data-line]');
+      if (e.textContent !== x.text) e.textContent = x.text; if (e.dataset.state !== x.state) e.dataset.state = x.state; if (line && line.textContent !== x.line) line.textContent = x.line;
+    });
+    const liveSheet = () => {
+      const list = playing(), close = () => { sheet = null; draw(); }; if (!list.length) { sheet = null; return null; }
+      return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Games being played' },
+        h('h2', {}, 'Games being played'), h('div.lively', {}, list.map(([id, g]) => h('button', { id: `play-${id}`, onclick: () => enter(id) }, glanceRow(id, g)))),
+        h('div.acts', {}, h('button', { id: 'close', onclick: close }, 'Close'))));
+    };
+
     /* ---------- When a game was played ---------- */
     const today = () => IGC.dateOf(Date.now());
     const freshWhen = (how, g) => ({ how, date: g && !g.nodate ? IGC.dateOf(g.t) : today(), season: IGC.seasonOf(g ? g.t : Date.now()).key });
@@ -231,17 +267,18 @@
     const timing = (id, g, t) => !t.dice && turns && turns.timer(id, g, past(g), t);
     const result = (id, raw, t) => {
       const from = t.ride && ride ? ride : t.tally && tally && tally.has(id) ? tally : null, rides = !!from, by = rides && from.winner(id, raw); // who wins by the board or the rounds
-      const g = by && !raw.end && !raw.sides.some(s => s.won) ? { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) } : raw;
+      const shape = raw => { const by = rides && from.winner(id, raw); return by && !raw.end && !raw.sides.some(s => s.won) ? { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) } : raw; };
+      const g = shape(raw), now = () => shape(st.game[id]); // what is saved builds on the game as it is at the tap, which can be newer than what is on screen
       const flips = !!by && !!raw.end && raw.sides.some((s, i) => !!s.won !== by.includes(i));
-      const set = (i, part) => saveGame(id, { ...g, sides: g.sides.map((s, k) => k === i ? { ...s, ...part } : s) });
+      const set = (i, part) => { const g = now(); saveGame(id, { ...g, sides: g.sides.map((s, k) => k === i ? { ...s, ...part } : s) }); };
       const got = IGC.award(g, t, st.rules), w = winners(g);
       return h('section.band.result', {},
         h('h2', {}, g.end ? 'Result' : from === tally && tally ? 'Final scores' : 'Who won?'),
-        !rides && more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }) }),
+        !rides && more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => { const g = now(); saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }); } }),
         h('ul.sides', {}, g.sides.map((s, i) => h('li', {},
           h('span.who', {}, s.p.map(pid => h('span.one', {}, pickColor(pid, id), icon(pid, st.game[id]), h('b', {}, name(pid)))), got[s.p[0]] ? h('small', {}, `+${IGC.num(got[s.p[0]])}${s.p.length > 1 ? ' each' : ''}`) : null),
           h('input', { type: 'number', inputmode: 'decimal', step: 'any', id: `score-${i}`, 'aria-label': `Score for ${names(s.p)}`, placeholder: 'Score', value: s.score ?? '', onchange: e => {
-            const v = e.target.value === '' ? null : Number(e.target.value);
+            const v = e.target.value === '' ? null : Number(e.target.value), g = now(), raw = st.game[id];
             if (rides) { const { typed, ...x } = raw.sides[i]; return saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k !== i ? y : v == null ? { ...x, score: null } : { ...x, score: v, typed: true }) }); }
             const sides = g.sides.map((x, k) => k === i ? { ...x, score: v } : x);
             if (!g.end && sides.every(x => typeof x.score === 'number')) { // everyone has a score: suggest the winner
@@ -250,22 +287,23 @@
             }
             saveGame(id, { ...g, sides });
           } }),
-          h('button.win', { 'aria-pressed': String(!!s.won), onclick: () => view.tie ? set(i, { won: !s.won }) : saveGame(id, { ...g, sides: g.sides.map((x, k) => ({ ...x, won: k === i && !s.won })) }) }, 'Won'),
-          rides && s.typed && h('p.soft.typed', {}, 'Typed by hand.', from.worked(id, i) != null && [` The ${from === tally ? 'rounds give' : 'board gives'} ${from.worked(id, i)}. `, h('button.link', { id: `untype-${i}`, onclick: () => { const { typed, ...x } = raw.sides[i]; saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k === i ? x : y) }); } }, 'Use that')])))),
-        flips && h('p', { role: 'alert' }, `By these scores, ${by.map(i => names(raw.sides[i].p)).join(' and ')} ${by.length > 1 ? 'share the win' : 'wins'}. `, h('button.link', { id: 'flip', onclick: () => saveGame(id, { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) }) }, 'Change the winner')),
+          h('button.win', { id: `win-${i}`, 'aria-pressed': String(!!s.won), onclick: () => { const g = now(); return view.tie ? set(i, { won: !s.won }) : saveGame(id, { ...g, sides: g.sides.map((x, k) => ({ ...x, won: k === i && !s.won })) }); } }, 'Won'),
+          rides && s.typed && h('p.soft.typed', {}, 'Typed by hand.', from.worked(id, i) != null && [` The ${from === tally ? 'rounds give' : 'board gives'} ${from.worked(id, i)}. `, h('button.link', { id: `untype-${i}`, onclick: () => { const raw = st.game[id], { typed, ...x } = raw.sides[i]; saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k === i ? x : y) }); } }, 'Use that')])))),
+        flips && h('p', { role: 'alert' }, `By these scores, ${by.map(i => names(raw.sides[i].p)).join(' and ')} ${by.length > 1 ? 'share the win' : 'wins'}. `, h('button.link', { id: 'flip', onclick: () => { const raw = st.game[id]; saveGame(id, { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) }); } }, 'Change the winner')),
         !!by && !raw.end && h('p.soft', {}, from === tally ? 'Scores come from the rounds above, and the lowest total is marked. Save the result after the last round.' : 'Scores come from the board and tickets above. Type over any of them if you need to.'),
         from === tally && !raw.end && tally.waits(id, raw).length > 0 && h('p.soft', {}, `A round has no score yet for ${tally.waits(id, raw).join(' and ')}.`),
         h('button.link', { 'aria-pressed': String(!!view.tie), onclick: () => { view.tie = !view.tie; draw(); } }, view.tie ? 'Tie: tap everyone who won' : 'It was a tie'),
         t.low && h('p.soft', {}, 'Lowest score wins this one.'),
         h('p.soft', {}, 'Playing another color today? Tap a pawn to change it for this game only.'),
         !g.end && h('button.main', { id: 'finish', disabled: !w.length, onclick: () => {
+          const g = now(), w = winners(g), got = IGC.award(g, t, st.rules); if (!w.length) return draw();
           saveGame(id, [from === tally && tally ? x => tally.keep(id, x) : x => x, turns ? x => turns.finish(id, x) : x => x].reduce((x, f) => f(x), { ...g, end: past(g) ? g.t : Date.now() })); if (more.voice) more.voice.stop();
           const season = IGC.seasonOf(g.t).key; board = season === IGC.seasonOf(Date.now()).key ? null : season; // show the standings it changed
           const ids = w.flatMap(s => s.p); say(`Saved. ${names(ids)}: +${IGC.num(got[ids[0]] || 0)}${ids.length > 1 ? ' each' : ''}.`); go('home');
         } }, w.length ? 'Save the result' : 'Tap who won to finish'),
         !!g.end && h('p.soft', {}, 'Anyone can change this. Changes save right away.'),
         h('button.link.danger', { onclick: () => {
-          saveGame(id, { ...g, gone: true }); go('home');
+          const g = now(); saveGame(id, { ...g, gone: true }); go('home');
           say(`${t.name} was deleted.`, () => saveGame(id, g));
         } }, 'Delete this game'));
     };
@@ -377,19 +415,19 @@
       const savePlayer = (id, p) => store.put('player', id, p, `Player: ${p.name}${p.away ? ' (away team)' : ''}${p.gone ? ' (removed)' : ''}`);
       const person = ([id, p]) => h('li', {}, pickColor(id),
         h('button.dye', { id: `picture-${id}`, 'aria-label': `Change ${p.name}’s picture`, onclick: () => { sheet = { face: id }; draw(); } }, icon(id)),
-        h('input', { id: `name-${id}`, value: p.name, maxlength: 40, 'aria-label': `Name of ${p.name}`, onchange: e => { const v = e.target.value.trim(); if (v) savePlayer(id, { ...p, name: v }); } }),
-        h('button.quiet', { onclick: () => savePlayer(id, { ...p, away: !p.away }) }, p.away ? 'Move to family' : 'Move to away'),
-        h('button.quiet.danger', { 'aria-label': `Remove ${p.name}`, onclick: () => { savePlayer(id, { ...p, gone: true }); say(`${p.name} was removed. Past games keep the name.`, () => savePlayer(id, p)); } }, 'Remove'));
+        h('input', { id: `name-${id}`, value: p.name, maxlength: 40, 'aria-label': `Name of ${p.name}`, onchange: e => { const v = e.target.value.trim(); if (v) savePlayer(id, { ...st.player[id], name: v }); } }),
+        h('button.quiet', { onclick: () => savePlayer(id, { ...st.player[id], away: !p.away }) }, p.away ? 'Move to family' : 'Move to away'),
+        h('button.quiet.danger', { 'aria-label': `Remove ${p.name}`, onclick: () => { const p = st.player[id]; savePlayer(id, { ...p, gone: true }); say(`${p.name} was removed. Past games keep the name.`, () => savePlayer(id, p)); } }, 'Remove'));
       return [h('section.band', {}, h('h1', {}, 'Rules and players'),
         h('h2', {}, 'What each game is worth'),
         h('p.soft', {}, 'Changing a rule updates every past game too.'),
         h('ul.edit', {}, Object.entries(st.type).filter(([, x]) => !x.gone).map(([id, x]) => h('li', {},
-          h('input', { id: `type-${id}`, value: x.name, maxlength: 40, 'aria-label': `Name of ${x.name}`, onchange: e => { const v = e.target.value.trim(); if (v) saveType(id, { ...x, name: v }); } }),
-          h('input.n', { id: `worth-${id}`, type: 'number', inputmode: 'decimal', min: 0, max: 100, step: 'any', value: x.points, 'aria-label': `Points for ${x.name}`, onchange: e => { const v = Number(e.target.value); if (e.target.value !== '' && v >= 0) saveType(id, { ...x, points: v }); } }),
-          h('button.quiet', { 'aria-pressed': String(!!x.teams), onclick: () => saveType(id, { ...x, teams: !x.teams }) }, 'Partners'),
-          h('button.quiet', { 'aria-pressed': String(!!x.low), onclick: () => saveType(id, { ...x, low: !x.low }) }, 'Low wins'),
+          h('input', { id: `type-${id}`, value: x.name, maxlength: 40, 'aria-label': `Name of ${x.name}`, onchange: e => { const v = e.target.value.trim(); if (v) saveType(id, { ...st.type[id], name: v }); } }),
+          h('input.n', { id: `worth-${id}`, type: 'number', inputmode: 'decimal', min: 0, max: 100, step: 'any', value: x.points, 'aria-label': `Points for ${x.name}`, onchange: e => { const v = Number(e.target.value); if (e.target.value !== '' && v >= 0) saveType(id, { ...st.type[id], points: v }); } }),
+          h('button.quiet', { 'aria-pressed': String(!!x.teams), onclick: () => saveType(id, { ...st.type[id], teams: !x.teams }) }, 'Partners'),
+          h('button.quiet', { 'aria-pressed': String(!!x.low), onclick: () => saveType(id, { ...st.type[id], low: !x.low }) }, 'Low wins'),
           x.tally && tally && h('button.quiet', { id: `cards-${id}`, onclick: () => { sheet = { tally: 'worth', type: id }; draw(); } }, 'Card values'),
-          h('button.quiet.danger', { 'aria-label': `Remove ${x.name}`, onclick: () => { saveType(id, { ...x, gone: true }); say(`${x.name} was removed from the list. Past games still count.`, () => saveType(id, x)); } }, 'Remove')))),
+          h('button.quiet.danger', { 'aria-label': `Remove ${x.name}`, onclick: () => { const x = st.type[id]; saveType(id, { ...x, gone: true }); say(`${x.name} was removed from the list. Past games still count.`, () => saveType(id, x)); } }, 'Remove')))),
         h('form.add', { onsubmit: e => { e.preventDefault(); const f = e.target.elements, v = f.game.value.trim(); if (!v) return; f.game.blur(); saveType(IGC.uid('t'), { name: v.slice(0, 40), points: Number(f.worth.value) || 1 }); } },
           h('input', { name: 'game', id: 'add-game', placeholder: 'Add a game', 'aria-label': 'New game’s name', maxlength: 40, autocomplete: 'off' }),
           h('input.n', { name: 'worth', id: 'add-worth', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: 3, 'aria-label': 'Points' }), h('button', {}, 'Add')),
@@ -415,7 +453,9 @@
     const TABS = [['home', 'Standings'], ['new', 'New game'], ['games', 'Games'], ['rules', 'Rules']];
     const saved = h('p.saved', { role: 'status' }), page = h('main', {}), over = h('div', {}), toast = h('div.toast', { role: 'status' });
     const nav = h('nav', { 'aria-label': 'Sections' });
-    root.replaceChildren(h('header', {}, h('b', {}, 'Ix Games Council'), saved), page, nav, over, toast);
+    const jump = h('button.jump', { id: 'live', onclick: () => enter(jump.dataset.game) }), others = h('button.others', { id: 'live-more', onclick: () => { sheet = { live: true }; draw(); } });
+    const live = h('div.live', { role: 'group', 'aria-label': 'Being played now' }, jump, others); let busyGame = false;
+    root.replaceChildren(h('header', {}, h('b', {}, 'Ix Games Council'), saved), page, live, nav, over, toast);
 
     const drawNote = () => {
       toast.replaceChildren(); toast.hidden = !note;
@@ -433,13 +473,15 @@
       const keep = document.activeElement && root.contains(document.activeElement) && document.activeElement.id, was = keep && document.activeElement.value;
       page.className = view.at; page.replaceChildren(...VIEWS[view.at]().flat(9).filter(Boolean));
       nav.replaceChildren(...TABS.map(([at, label]) => h('button', { 'aria-current': view.at === at ? 'page' : null, onclick: () => { if (more.voice) more.voice.stop(); go(at); } }, label)));
-      over.replaceChildren(...[sheet && (sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.tally ? tally && tally.sheet(sheet) : sheet.turns ? turns && turns.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
+      over.replaceChildren(...[sheet && (sheet.live ? liveSheet() : sheet.color ? colorSheet() : sheet.face ? faceSheet() : sheet.ride ? ride && ride.sheet(sheet) : sheet.tally ? tally && tally.sheet(sheet) : sheet.turns ? turns && turns.sheet(sheet) : sheet.when ? whenSheet() : rollSheet())].filter(Boolean));
       if (keep) { const e = document.getElementById(keep); if (e) { if (typing() || e.tagName !== 'INPUT') e.focus({ preventScroll: true }); else { e.focus({ preventScroll: true }); if (e.value !== was && was != null) e.value = was; } } }
-      drawSaved();
+      drawLive(); drawSaved();
     };
-    store.on = quiet => { drawSaved(); if (quiet) return; if (typing()) late = true; else draw(); };
+    store.on = quiet => { drawSaved(); if (quiet) return; if (typing() || leaving) { st = store.state; late = true; } else draw(); }; // someone is typing: draw later, but save onto what is newest
     /* Leaving a field redraws, but not between press and release: the button under the finger would be replaced and the tap lost. */
-    let held = false; const flush = () => { if (late && !typing() && !held) draw(); };
+    let held = false, leaving = false; const flush = () => { if (late && !typing() && !held) draw(); };
+    /* A field reports its change on the way out, before the next field has the focus. Drawing then would take that next field away. */
+    addEventListener('change', () => { leaving = true; setTimeout(() => { leaving = false; flush(); }, 0); }, true);
     addEventListener('pointerdown', () => { held = true; }, true);
     ['pointerup', 'pointercancel'].forEach(x => addEventListener(x, () => { held = false; setTimeout(flush, 0); }, true));
     root.addEventListener('focusout', () => setTimeout(flush, 0));
@@ -449,10 +491,11 @@
     const every = more.every || [4000, 25000];
     let seen = 0;
     setInterval(() => {
+      if (!document.hidden) tickLive();
       if (!document.hidden && turns) { if (view.at !== 'game') turns.rest(); else if (!sheet || IGC.turns.timed(st, st.game[view.id] || {})) turns.tick(view.id, !!sheet); }
       if (document.hidden || store.error && store.error !== 'offline') return;
       const g = view.at === 'game' && st.game[view.id];
-      if (Date.now() - seen >= (g && !g.end ? every[0] : every[1])) { seen = Date.now(); store.sync(); }
+      if (Date.now() - seen >= (g && !g.end ? every[0] : busyGame ? Math.min(every[1], every[0] * 2.5) : every[1])) { seen = Date.now(); store.sync(); }
     }, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { seen = Date.now(); store.sync(); } });
     addEventListener('online', () => store.sync());

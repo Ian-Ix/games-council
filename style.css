@@ -143,6 +143,13 @@ nav button{background:none;padding:6px 2px;font-size:15px;font-weight:500;min-he
 .sheet .pad button{background:var(--tile);color:var(--ink);min-height:54px}.sheet .pad [aria-pressed=true]{background:var(--sun);color:#21122b}
 .acts{display:grid;gap:8px;margin-top:14px}
 .toast{position:fixed;z-index:4;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;background:#fff;color:#21122b;border:2px solid #21122b;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* the box for games being played */
+.live{position:fixed;z-index:3;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;display:flex;background:#2b1238;color:#fff;--soft:#d9cbe2;border:2px solid var(--sun);border-radius:14px;box-shadow:0 6px 22px #0006;overflow:hidden}
+.jump,.lively button{flex:1;display:flex;align-items:center;gap:10px;text-align:left;background:none;padding:6px 12px;min-height:56px;border-radius:0}.jump:active,.others:active{transform:none;background:#fff2}
+.jump>span,.lively span{flex:1}.jump b,.jump small,.lively b,.lively small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}.jump .face,.lively .face{width:36px;height:36px;line-height:36px;flex:none}.mark{width:26px;height:26px;margin:0 5px;flex:none;fill:var(--sun)}
+[data-clock]{font-size:24px;font-variant-numeric:tabular-nums;flex:none}[data-clock][data-state=soon]{color:var(--sun)}[data-clock][data-state=over]{background:#c9301a;color:#fff;border-radius:8px;padding:0 8px}[data-clock][data-state=still]{opacity:.65}
+.others{flex:none;min-width:54px;border-radius:0;background:#472a59;font-weight:700;font-size:18px}.lively{display:grid;gap:8px}.lively button{border:2px solid var(--line);border-radius:12px}.lively .mark{fill:currentColor}
+.has-live{padding-bottom:calc(146px + env(safe-area-inset-bottom,0px))!important}.has-live .toast{bottom:calc(142px + env(safe-area-inset-bottom,0px))}
 .toast button{background:#21122b;color:#fff;flex:none;font-weight:600}
 .gate{max-width:520px;margin:auto;padding:12vh 20px}.gate form,.gate label{display:grid;gap:10px}.gate .pawn{width:72px;height:72px;fill:var(--red);margin:0 0 10px -8px}.gate p[role=alert]{color:var(--bad);font-weight:600}
 .gate output{display:block;margin:0 0 10px;overflow-wrap:anywhere;font-size:14px;background:var(--tile);border-radius:10px;padding:12px}

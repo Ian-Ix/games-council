@@ -168,6 +168,13 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
   };
 
   /* Moves the clock without drawing the page again. */
+  /* One line about a game for the box at the bottom: who's up and what the clock says. Null without an order. */
+  const glance = gid => {
+    const r = read(gid); if (!r.on) return null; const cur = r.now; if (!cur) return { who: r.next, line: `${name(r.next)} goes ${r.rolls.length ? 'next' : 'first'}` };
+    const f = r.timer ? face(cur) : { text: T.clock(cur.timed ? cur.ms : 0), state: '' };
+    return { who: cur.who, text: f.text, paused: !!r.paused, state: r.paused ? 'still' : f.state, line: `${r.paused ? 'Paused, ' : ''}${name(cur.who)}’s turn${!cur.max ? '' : f.state === 'over' ? ', over time' : ', time left'}` };
+  };
+
   let rang = null;
   const tick = (gid, busy) => {
     const e = document.getElementById('clock'); if (!e || !state().game[gid]) return rest(); const r = read(gid); if (r.timer) awake(!!r.now && !r.paused && r.now.ms < T.LONG); if (!r.now || !r.now.timed) return;
@@ -178,5 +185,5 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
     if (!busy && r.now.long && !document.querySelector('.turn .long')) draw.soft();
   };
   const finish = (gid, g) => T.orders(g).some(o => o.ids.length) && !g.nodate && !g.notime ? { ...g, done: Date.now() } : g; // ends the last turn
-  return { part, table, timer, rollPart, sheet, upNext, tick, rest, finish, owners: gid => read(gid).who };
+  return { part, table, timer, glance, rollPart, sheet, upNext, tick, rest, finish, owners: gid => read(gid).who };
 };
