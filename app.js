@@ -142,6 +142,15 @@
           !!g.end && w.length > 0 && h('small', {}, `+${IGC.num(p[w[0].p[0]] || 0)}${w.length * w[0].p.length > 1 ? ' each' : ''}`))));
     }));
 
+    /* ---------- The winner's moment (party.js) ---------- */
+    const cheer = (id, g, quiet) => { // call it from the tap itself, or phones won't let the music play
+      const t = type(g), w = winners(g), ids = w.flatMap(s => s.p); if (!IGC.party || !ids.length) return null;
+      const got = IGC.award(g, t, st.rules)[ids[0]] || 0, all = names(ids).split(' and ').length > 2 ? `${ids.slice(0, -1).map(name).join(', ')} and ${name(ids[ids.length - 1])}` : names(ids);
+      const s = IGC.seasonOf(g.t), fam = IGC.standings(st, s.key).filter(x => !st.player[x.id].away || st.rules.rankAway), me = ids.length === 1 && fam.find(x => x.id === ids[0]), first = me && me.points > 0 && fam.every(x => x === me || x.points < me.points);
+      return IGC.party.show({ who: ids.map(p => ({ name: name(p), icon: st.player[p] && st.player[p].icon, color: color(p, g) })), quiet, game: t.name, look: IGC.look && (IGC.look(s.key) || {}).name || '',
+        title: w.length > 1 ? `${all} tie!` : `${all} ${ids.length > 1 ? 'win' : 'wins'}!`, lines: [got > 0 && `+${pts(got)}${ids.length > 1 ? ' each' : ''}`, me && me.points > 0 && (first ? `First place in ${s.said} with ${pts(me.points)}` : `${pts(me.points)} in ${s.said}`)] });
+    };
+
     /* ---------- The box at the bottom: a way back into any game being played, from every screen ---------- */
     const HOURS = 3600000;
     const lately = () => { // when each game last had something happen
@@ -300,7 +309,9 @@
           saveGame(id, [from === tally && tally ? x => tally.keep(id, x) : x => x, turns ? x => turns.finish(id, x) : x => x].reduce((x, f) => f(x), { ...g, end: past(g) ? g.t : Date.now() })); if (more.voice) more.voice.stop();
           const season = IGC.seasonOf(g.t).key; board = season === IGC.seasonOf(Date.now()).key ? null : season; // show the standings it changed
           const ids = w.flatMap(s => s.p); say(`Saved. ${names(ids)}: +${IGC.num(got[ids[0]] || 0)}${ids.length > 1 ? ' each' : ''}.`); go('home');
+          if (!past(g)) cheer(id, st.game[id]); // an old game logged later passes quietly
         } }, w.length ? 'Save the result' : 'Tap who won to finish'),
+        !!g.end && w.length > 0 && IGC.party && h('button.link', { id: 'cheer', onclick: () => cheer(id, st.game[id]) }, 'Play the winner’s moment again'),
         !!g.end && h('p.soft', {}, 'Anyone can change this. Changes save right away.'),
         h('button.link.danger', { onclick: () => {
           const g = now(); saveGame(id, { ...g, gone: true }); go('home');
