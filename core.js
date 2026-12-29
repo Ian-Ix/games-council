@@ -7,7 +7,7 @@ const IGC = {};
 
   /* ---- Games and what each is worth. Change these in the app, under Rules. ---- */
   IGC.TYPES = {
-    catan: { name: 'Catan', points: 5, dice: true },
+    catan: { name: 'Catan', points: 5, dice: true, pieces: true },
     spacebase: { name: 'Space Base', points: 4, dice: true },
     mayi: { name: 'May I', points: 5, low: true, tally: true },
     sequence: { name: 'Sequence', points: 2, teams: true },
@@ -206,6 +206,7 @@ const IGC = {};
       st.rules = { ...IGC.RULES, ...st.set.rules };
       if (IGC.ride) IGC.ride.fill(st);
       if (IGC.tally) IGC.tally.fill(st);
+      if (IGC.catan) IGC.catan.fill(st);
       return st;
     }
     /* Shows at once, saves in the background. */

@@ -84,6 +84,8 @@
     /* Games scored by the cards left after each round. */
     const tally = IGC.tally && IGC.tallyView ? IGC.tallyView({ h, store, state: () => st, view: () => view, draw: () => draw(), say, icon, name, names, saveGame, more,
       label: id => `${type(st.game[id]).name}, ${played(st.game[id])}`, later: () => { late = true; setTimeout(flush, 0); }, open: q => { if (q) { sheet = q; draw(); } return sheet; }, close: quiet => { shut(); if (!quiet) draw(); } }) : null;
+    /* Catan: settlements, cities, tiles and cards. */
+    const catan = IGC.catan && IGC.catanView ? IGC.catanView({ h, state: () => st, view: () => view, draw: () => draw(), say, icon, names, color, saveGame, more }) : null;
     /* Player order and turn times: by the rolls in games with dice, with a turn timer in the others. */
     const soft = () => { late = true; setTimeout(flush, 0); }; // redraws, unless someone is typing
     const turns = IGC.turns && IGC.turnsView ? IGC.turnsView({ h, store, state: () => st, view: () => view, draw: Object.assign(() => draw(), { soft }), say, icon, pawn, name, saveGame, saveRoll,
@@ -271,11 +273,11 @@
         h('h1', {}, t.name),
         h('p.soft', {}, `${played(g)}${past(g) ? '' : ', ' + clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`),
         h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played')),
-        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), !g.end && timing(id, g, t), t.ride && ride && ride.part(id, g), t.tally && tally && tally.part(id, g), result(id, g, t), !!g.end && timing(id, g, t)];
+        t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), !g.end && timing(id, g, t), t.ride && ride && ride.part(id, g), t.tally && tally && tally.part(id, g), t.pieces && catan && catan.part(id, g), result(id, g, t), !!g.end && timing(id, g, t)];
     };
     const timing = (id, g, t) => !t.dice && turns && turns.timer(id, g, past(g), t);
     const result = (id, raw, t) => {
-      const from = t.ride && ride ? ride : t.tally && tally && tally.has(id) ? tally : null, rides = !!from, by = rides && from.winner(id, raw); // who wins by the board or the rounds
+      const from = t.ride && ride ? ride : t.tally && tally && tally.has(id) ? tally : t.pieces && catan && catan.has(id) ? catan : null, rides = !!from, by = rides && from.winner(id, raw); // who wins by the board or the rounds
       const shape = raw => { const by = rides && from.winner(id, raw); return by && !raw.end && !raw.sides.some(s => s.won) ? { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) } : raw; };
       const g = shape(raw), now = () => shape(st.game[id]); // what is saved builds on the game as it is at the tap, which can be newer than what is on screen
       const flips = !!by && !!raw.end && raw.sides.some((s, i) => !!s.won !== by.includes(i));
@@ -283,7 +285,7 @@
       const got = IGC.award(g, t, st.rules), w = winners(g);
       return h('section.band.result', {},
         h('h2', {}, g.end ? 'Result' : from === tally && tally ? 'Final scores' : 'Who won?'),
-        !rides && more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => { const g = now(); saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }); } }),
+        !rides && !(t.pieces && catan) && more.photo && more.photo({ g, t, name, names, h, say, redraw: draw, color: pid => color(pid, g), take: (sides, colors) => { const g = now(); saveGame(id, { ...g, sides, ...(colors && { colors: { ...g.colors, ...colors } }) }); } }),
         h('ul.sides', {}, g.sides.map((s, i) => h('li', {},
           h('span.who', {}, s.p.map(pid => h('span.one', {}, pickColor(pid, id), icon(pid, st.game[id]), h('b', {}, name(pid)))), got[s.p[0]] ? h('small', {}, `+${IGC.num(got[s.p[0]])}${s.p.length > 1 ? ' each' : ''}`) : null),
           h('input', { type: 'number', inputmode: 'decimal', step: 'any', id: `score-${i}`, 'aria-label': `Score for ${names(s.p)}`, placeholder: 'Score', value: s.score ?? '', onchange: e => {
@@ -297,9 +299,9 @@
             saveGame(id, { ...g, sides });
           } }),
           h('button.win', { id: `win-${i}`, 'aria-pressed': String(!!s.won), onclick: () => { const g = now(); return view.tie ? set(i, { won: !s.won }) : saveGame(id, { ...g, sides: g.sides.map((x, k) => ({ ...x, won: k === i && !s.won })) }); } }, 'Won'),
-          rides && s.typed && h('p.soft.typed', {}, 'Typed by hand.', from.worked(id, i) != null && [` The ${from === tally ? 'rounds give' : 'board gives'} ${from.worked(id, i)}. `, h('button.link', { id: `untype-${i}`, onclick: () => { const raw = st.game[id], { typed, ...x } = raw.sides[i]; saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k === i ? x : y) }); } }, 'Use that')])))),
+          rides && s.typed && h('p.soft.typed', {}, 'Typed by hand.', from.worked(id, i) != null && [` The ${from === tally ? 'rounds give' : from === catan ? 'pieces give' : 'board gives'} ${from.worked(id, i)}. `, h('button.link', { id: `untype-${i}`, onclick: () => { const raw = st.game[id], { typed, ...x } = raw.sides[i]; saveGame(id, { ...raw, sides: raw.sides.map((y, k) => k === i ? x : y) }); } }, 'Use that')])))),
         flips && h('p', { role: 'alert' }, `By these scores, ${by.map(i => names(raw.sides[i].p)).join(' and ')} ${by.length > 1 ? 'share the win' : 'wins'}. `, h('button.link', { id: 'flip', onclick: () => { const raw = st.game[id]; saveGame(id, { ...raw, sides: raw.sides.map((s, i) => ({ ...s, won: by.includes(i) })) }); } }, 'Change the winner')),
-        !!by && !raw.end && h('p.soft', {}, from === tally ? 'Scores come from the rounds above, and the lowest total is marked. Save the result after the last round.' : 'Scores come from the board and tickets above. Type over any of them if you need to.'),
+        !!by && !raw.end && h('p.soft', {}, from === tally ? 'Scores come from the rounds above, and the lowest total is marked. Save the result after the last round.' : from === catan ? 'Scores come from the points above. The highest total is marked.' : 'Scores come from the board and tickets above. Type over any of them if you need to.'),
         from === tally && !raw.end && tally.waits(id, raw).length > 0 && h('p.soft', {}, `A round has no score yet for ${tally.waits(id, raw).join(' and ')}.`),
         h('button.link', { 'aria-pressed': String(!!view.tie), onclick: () => { view.tie = !view.tie; draw(); } }, view.tie ? 'Tie: tap everyone who won' : 'It was a tie'),
         t.low && h('p.soft', {}, 'Lowest score wins this one.'),
