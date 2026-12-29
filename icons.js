@@ -40,16 +40,16 @@ IGC.ICONS = {
     <path fill="#5a2912" d="M36 12l3 1-1 2-3-1zM27 21l3-1 1 2-3 1zM40 21l2 2-2 1-2-1zM34 27l3-1 1 2-3 1zM22 25l2 1-1 2-2-1z"/>
     <path fill="#c8301c" d="M31 4c8-1 14 3 15 8 0 3-3 2.500-4 1.500-1.500-1-3 0-3 2 0 3-4 3-4 0 0-2-3-3-5-1s-4 1-5-.500-4 0-5.500-1C17 11 23 5 31 4z"/>
     <path fill="#ec6a50" d="M24 9c3-3 7-4 10-3 1 1 0 2-1 2-3 0-5 1-7 2s-3 0-2-1z"/>` },
-  drink: { name: 'Blue drink', art: `
+  drink: { name: 'Green drink', art: `
     <path fill="none" stroke="#a5141d" stroke-width="7" stroke-linejoin="round" d="M33 26l5.500-19.500L52 3"/><path fill="none" stroke="#e8323c" stroke-width="5" stroke-linejoin="round" d="M33 26l5.500-19.500L51.200 3.200"/><path fill="none" stroke="#ff8f8f" stroke-width="1.300" stroke-linejoin="round" d="M33.500 18l3.600-12.600L50.500 2"/>
     <path fill="#e2f3f7" d="M13 17h38l-5 42c-.3 2-2 3-4 3H22c-2 0-3.700-1-4-3z"/>
-    <path fill="#17c3c4" d="M14.600 25h34.800l-4 33c-.2 1.500-1.500 2.500-3 2.500H21.600c-1.500 0-2.800-1-3-2.500z"/>
-    <path fill="#0aa3b4" d="M37 60.500l5-35.500h7.400l-4 33c-.2 1.500-1.500 2.500-3 2.500z"/>
-    <path fill="#6fe6dc" d="M14.600 25h34.800l-.4 3.500H15z"/>
-    <path fill="#0c8fa3" d="M31.500 25h5l-6 24h-5z"/>
-    <path fill="#b4f4ee" d="M21 31l8-2 2 7-8 2zM34 35l7 2-2 7-7-2zM23 44l7 1-1 7-7-1z" opacity=".85"/>
+    <path fill="#1ac8a2" d="M14.600 25h34.800l-4 33c-.2 1.500-1.500 2.500-3 2.500H21.600c-1.500 0-2.800-1-3-2.500z"/>
+    <path fill="#0ba48a" d="M37 60.500l5-35.500h7.400l-4 33c-.2 1.500-1.500 2.500-3 2.500z"/>
+    <path fill="#74eac8" d="M14.600 25h34.800l-.4 3.500H15z"/>
+    <path fill="#0b8d78" d="M31.500 25h5l-6 24h-5z"/>
+    <path fill="#bbf6e2" d="M21 31l8-2 2 7-8 2zM34 35l7 2-2 7-7-2zM23 44l7 1-1 7-7-1z" opacity=".85"/>
     <path fill="#fff" d="M18 23l3.500 32c.2 1.500 2.600 1.300 2.500-.2L21.500 23z" opacity=".75"/>
-    <circle cx="35" cy="50" r="1.600" fill="#c9fbf6"/><circle cx="39" cy="54" r="1.200" fill="#c9fbf6"/><circle cx="33" cy="56" r="1.200" fill="#c9fbf6"/>
+    <circle cx="35" cy="50" r="1.600" fill="#cdfbec"/><circle cx="39" cy="54" r="1.200" fill="#cdfbec"/><circle cx="33" cy="56" r="1.200" fill="#cdfbec"/>
     <path fill="#fff" stroke="#9fbfcb" stroke-width="1.500" d="M11 14h42a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z"/>
     <path fill="none" stroke="#8fb4c2" stroke-width="1.500" stroke-linejoin="round" d="M13.300 20l4.700 39c.3 2 2 3 4 3h20c2 0 3.700-1 4-3l4.700-39"/>` },
   conure: { name: 'Pineapple conure', art: `
