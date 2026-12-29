@@ -27,6 +27,18 @@
   };
   const awake = async () => { try { if (on) on.lock = await navigator.wakeLock.request('screen'); } catch (e) { /* the phone may sleep */ } };
 
+  /* One short bell for each roll that was logged. The turn timer's chime is three rising notes. */
+  const ding = me => {
+    try {
+      const at = Math.max(me.ctx.currentTime, me.rung || 0); me.rung = at + .25; // two rolls in one breath ring twice
+      [[1568, .3, .35], [3136, .1, .15]].forEach(([hz, loud, secs]) => {
+        const o = me.ctx.createOscillator(), v = me.ctx.createGain(); o.frequency.value = hz;
+        v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(loud, at + .005); v.gain.exponentialRampToValueAtTime(.001, at + secs);
+        o.connect(v); v.connect(me.ctx.destination); o.start(at); o.stop(at + secs + .02);
+      });
+    } catch (e) { /* the roll still counts */ }
+  };
+
   const start = async () => {
     if (on || busy) return;
     busy = true; tell('Allow the microphone if your phone asks.');
@@ -41,7 +53,7 @@
       me.rec = new m.KaldiRecognizer(me.ctx.sampleRate, JSON.stringify(PHRASES)); me.rec.setWords(true);
       me.rec.on('result', x => rollsIn(x.result).forEach(v => {
         const now = Date.now(); if (v === last.v && now - last.t < 2500) return; // said twice for the same roll
-        last = { v, t: now }; status = `Heard ${v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v);
+        last = { v, t: now }; status = `Heard ${v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v); ding(me);
       }));
       const feed = data => {
         if (on !== me) return;
