@@ -34,5 +34,6 @@ player's roll to the next one's, without pauses. `turns.js` works it out and `tu
 Every other game can have a turn timer with a limit and a button that passes to the next player. Each pass is saved by
 its number, so two phones passing at once count as one.
 
-Voice rolls ("rolled eight") are recognized on the phone, and no sound leaves it.
+Voice rolls ("rolled eight" or "rolled an eight") are recognized on the phone, and no sound leaves it. After each one,
+nothing else is counted for 15 seconds.
 See `voice/NOTICE.txt` for the parts by others.

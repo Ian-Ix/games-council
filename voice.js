@@ -1,22 +1,28 @@
 /* Hands-free rolls: "rolled eight". The listening happens on this phone; no sound leaves it.
-   Only "rolled" followed by a number from two to twelve counts. */
+   Only "rolled" and a number from two to twelve counts, with or without "a" or "an" between them. */
 'use strict';
 {
   const NUM = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
   /* Everything the recognizer may hear. The words after the rolls are there to catch table talk. */
-  const PHRASES = [...Object.keys(NUM).map(w => 'rolled ' + w),
+  const an = w => `rolled ${/^[ae]/.test(w) ? 'an' : 'a'} ${w}`;
+  const PHRASES = [...Object.keys(NUM).flatMap(w => ['rolled ' + w, an(w)]), ...'one great double die'.split(' ').map(an),
     ...'roll rolls rolling old hold told sold cold gold fold road roads rode row role control controlled whole trade'.split(' '),
-    'roll the dice', 'roll the', 'rolled the', 'rolled anything', 'rolled a', 'roll again', '[unk]'];
-  const SURE = 0.6; // how certain each word must be, 0 to 1
+    'roll the dice', 'roll the', 'rolled the', 'rolled anything', 'rolled a', 'rolled an', 'rolled a [unk]', 'rolled an [unk]', 'roll again', '[unk]'];
+  const SURE = 0.6, SURER = 0.8; // how certain each word must be, 0 to 1, and a number after "a" or "an"
+  const COOL = 15000; // after a roll counts, nothing else is counted for this long
 
   /* The numbers in one recognized sentence, e.g. "[unk] rolled eight" -> [8] */
   const rollsIn = r => {
     const w = r && r.result || [], out = [];
-    for (let i = 0; i + 1 < w.length; i++) if (w[i].word === 'rolled' && NUM[w[i + 1].word] && w[i].conf >= SURE && w[i + 1].conf >= SURE && w[i + 1].start - w[i].end < 0.8) out.push(NUM[w[i + 1].word]);
+    w.forEach((x, i) => {
+      if (x.word !== 'rolled' || x.conf < SURE) return;
+      const near = (p, q) => q && q.start - p.end < 0.8, a = near(x, w[i + 1]) && /^an?$/.test(w[i + 1].word), before = a ? w[i + 1] : x, n = a ? w[i + 2] : w[i + 1];
+      if (near(before, n) && NUM[n.word] && n.conf >= (a ? SURER : SURE)) out.push(NUM[n.word]);
+    });
     return out;
   };
 
-  let on = null, model = null, status = '', busy = false, cb = {}, last = { v: 0, t: 0 };
+  let on = null, model = null, status = '', busy = false, cb = {}, last = 0, clock;
   const tell = s => { status = s; if (cb.redraw) cb.redraw(); };
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
   const load = async () => {
@@ -27,13 +33,18 @@
   };
   const awake = async () => { try { if (on) on.lock = await navigator.wakeLock.request('screen'); } catch (e) { /* the phone may sleep */ } };
 
-  /* One short bell for each roll that was logged. The turn timer's chime is three rising notes. */
+  /* The seconds until the next roll counts, kept up to date without drawing the page again. */
+  const left = () => Math.max(0, Math.ceil((last + COOL - Date.now()) / 1000)), wait = () => `The next roll counts in ${left()} second${left() === 1 ? '' : 's'}. You can still tap one in.`;
+  const count = () => { clearInterval(clock); clock = setInterval(() => { const e = document.getElementById('cooldown'); if (!left()) clearInterval(clock); if (e) { if (left()) e.textContent = wait(); else e.remove(); } }, 250); };
+
+  /* One low, soft note for each roll that was logged: a G with a little of its overtones, so a phone's small speaker
+     still carries it. The turn timer's chime is three rising notes. */
   const ding = me => {
     try {
-      const at = Math.max(me.ctx.currentTime, me.rung || 0); me.rung = at + .25; // two rolls in one breath ring twice
-      [[1568, .3, .35], [3136, .1, .15]].forEach(([hz, loud, secs]) => {
+      const at = me.ctx.currentTime;
+      [[392, .5, .8], [784, .1, .45], [1176, .025, .25]].forEach(([hz, loud, secs]) => {
         const o = me.ctx.createOscillator(), v = me.ctx.createGain(); o.frequency.value = hz;
-        v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(loud, at + .005); v.gain.exponentialRampToValueAtTime(.001, at + secs);
+        v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(loud, at + .03); v.gain.exponentialRampToValueAtTime(.001, at + secs);
         o.connect(v); v.connect(me.ctx.destination); o.start(at); o.stop(at + secs + .02);
       });
     } catch (e) { /* the roll still counts */ }
@@ -52,8 +63,8 @@
       if (!busy) throw { name: 'Stopped' };
       me.rec = new m.KaldiRecognizer(me.ctx.sampleRate, JSON.stringify(PHRASES)); me.rec.setWords(true);
       me.rec.on('result', x => rollsIn(x.result).forEach(v => {
-        const now = Date.now(); if (v === last.v && now - last.t < 2500) return; // said twice for the same roll
-        last = { v, t: now }; status = `Heard ${v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v); ding(me);
+        const now = Date.now(); if (now - last < COOL) return; // still talking about the same roll
+        last = now; count(); status = `Heard ${v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v); ding(me);
       }));
       const feed = data => {
         if (on !== me) return;
@@ -93,6 +104,6 @@
     cb = { redraw, heard };
     if (over && !on) return null;
     return h('div.voice', {}, h('button', { id: 'listen', 'aria-pressed': String(!!on), disabled: busy, onclick: () => { if (on) { stop(); redraw(); } else start(); } }, on ? 'Stop listening' : busy ? 'Starting…' : 'Listen for “rolled eight”'),
-      status && h('p', { role: 'status' }, status));
+      status && h('p', { role: 'status' }, status), on && left() > 0 && h('p.soft', { id: 'cooldown' }, wait()));
   } };
 }
