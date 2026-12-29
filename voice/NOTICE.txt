@@ -4,3 +4,5 @@ com.alphacephei:vosk-model-en:0.3.45). Apache License 2.0. Changed: the general
 language graph (graph/Gr.fst) is replaced by an empty one with the same word list,
 since this app only listens for a short list of phrases. That makes it 24 MB smaller.
 License text: https://www.apache.org/licenses/LICENSE-2.0
+said.js holds recordings made with Flite and its slt voice, by Carnegie Mellon University, under its
+free licence: https://github.com/festvox/flite/blob/master/COPYING

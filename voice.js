@@ -50,6 +50,24 @@
     } catch (e) { /* the roll still counts */ }
   };
 
+  /* Or a voice that says "seven logged". The words are recordings, played through the listener's own sound, because a
+     phone's built-in voice can stay silent while the microphone is on. It never says "rolled", so it can't log a roll.
+     Until the recordings are ready, or if they can't be, the ding plays instead. */
+  let answer = 'ding'; try { if (localStorage.getItem('igc-answer') === 'words') answer = 'words'; } catch (e) { /* the ding */ }
+  const words = async me => {
+    if (!me || me.words) return;
+    me.words = {};
+    try {
+      if (!IGC.SAID) await script('voice/said.js');
+      await Promise.all(Object.entries(IGC.SAID).map(async ([v, b]) => { me.words[v] = await me.ctx.decodeAudioData(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer); }));
+    } catch (e) { /* the ding */ }
+  };
+  const say = (me, v) => {
+    const b = answer === 'words' && me.words && me.words[v]; if (!b) return ding(me);
+    try { const s = me.ctx.createBufferSource(), g = me.ctx.createGain(); s.buffer = b; g.gain.value = 1.25; s.connect(g); g.connect(me.ctx.destination); s.start(); } catch (e) { ding(me); }
+  };
+  const choose = a => { answer = a; try { localStorage.setItem('igc-answer', a); } catch (e) { /* until the page closes */ } if (a === 'words') words(on); };
+
   const start = async () => {
     if (on || busy) return;
     busy = true; tell('Allow the microphone if your phone asks.');
@@ -64,7 +82,7 @@
       me.rec = new m.KaldiRecognizer(me.ctx.sampleRate, JSON.stringify(PHRASES)); me.rec.setWords(true);
       me.rec.on('result', x => rollsIn(x.result).forEach(v => {
         const now = Date.now(); if (now - last < COOL) return; // still talking about the same roll
-        last = now; count(); status = `Heard ${v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v); ding(me);
+        last = now; count(); status = `Heard ${v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v); say(me, v);
       }));
       const feed = data => {
         if (on !== me) return;
@@ -81,7 +99,7 @@
       } else { me.node = me.ctx.createScriptProcessor(4096, 1, 1); me.node.onaudioprocess = e => feed(e.inputBuffer.getChannelData(0).slice()); }
       src.connect(me.node); me.node.connect(mute);
       me.stream.getAudioTracks()[0].onended = () => { if (on === me) { stop(); tell('Listening stopped. Tap to start again.'); } };
-      on = me; busy = false; awake();
+      on = me; busy = false; awake(); if (answer === 'words') words(me);
       tell('Listening for “rolled” and a number. Keep this screen on.');
     } catch (e) {
       busy = false; close(me);
@@ -104,6 +122,8 @@
     cb = { redraw, heard };
     if (over && !on) return null;
     return h('div.voice', {}, h('button', { id: 'listen', 'aria-pressed': String(!!on), disabled: busy, onclick: () => { if (on) { stop(); redraw(); } else start(); } }, on ? 'Stop listening' : busy ? 'Starting…' : 'Listen for “rolled eight”'),
-      status && h('p', { role: 'status' }, status), on && left() > 0 && h('p.soft', { id: 'cooldown' }, wait()));
+      status && h('p', { role: 'status' }, status), on && left() > 0 && h('p.soft', { id: 'cooldown' }, wait()),
+      h('div.answer', { role: 'group', 'aria-label': 'Sound when a roll is logged' }, h('span', {}, 'When it logs a roll'), ...[['ding', 'Ding'], ['words', '“Seven logged”']].map(([a, label]) =>
+        h('button', { id: 'answer-' + a, 'aria-pressed': String(answer === a), onclick: () => { choose(a); redraw(); } }, label))));
   } };
 }
