@@ -312,7 +312,7 @@
     const dicePart = (id, g) => {
       const rolls = IGC.rolls(st, id), d = IGC.dice(rolls.map(r => r.v)), top = Math.max(3, ...d.counts, ...d.expected) * 1.08;
       const tap = v => { const r = addRoll(id, v, 'tap'); view.last = r; if (navigator.vibrate) navigator.vibrate(15); };
-      const by = turns && turns.owners(id), whose = r => by && by[r.id];
+      const by = turns && turns.owners(id), handed = !g.end && turns && turns.passed(id), whose = r => by && by[r.id];
       const last = rolls[rolls.length - 1], all = view.all || rolls.length <= 24;
       return h('section.band.dice', {},
         h('div.odd', {},
@@ -328,8 +328,9 @@
         h('p.key', {}, h('u', {}), 'What fair dice would give'),
         turns && turns.part(id, g),
         h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, id: `roll-${v}`, 'aria-label': `Rolled ${v}`, onclick: () => tap(v) }, v)),
-          h('button.undo', { id: 'undo', disabled: !last, onclick: () => saveRoll(last.id, { ...strip(last), gone: true }) }, last ? `Undo ${last.v}` : 'Undo')),
-        more.voice && more.voice.panel({ id, h, redraw: draw, heard: v => addRoll(id, v, 'voice'), over: !!g.end }),
+          h('button.undo', { id: 'undo', disabled: !last && !handed, onclick: () => { if (handed && turns.unhand(id)) return; if (last) saveRoll(last.id, { ...strip(last), gone: true }); } }, handed ? 'Undo pass' : last ? `Undo ${last.v}` : 'Undo')),
+        more.voice && more.voice.panel({ id, h, redraw: draw, heard: v => addRoll(id, v, 'voice'), over: !!g.end,
+          ...(turns && !g.end && IGC.turns.read(st, id, Date.now()).on && { pass: () => turns.hand(id, 'voice'), passed: () => !!turns.passed(id) }) }),
         rolls.length > 0 && [h('h3', {}, 'Every roll, in order'),
           h('p.soft', {}, 'Tap one to change it, delete it, or add one that was missed.'),
           !all && h('button.link', { onclick: () => { view.all = true; draw(); } }, `Show the first ${rolls.length - 24}`),
@@ -345,7 +346,7 @@
         h('p.soft', {}, add ? 'Pick what was rolled.' : `${{ voice: 'Heard by voice', late: 'Added later' }[r.how] || 'Tapped'}${past(st.game[view.id]) ? '' : ` at ${clock(r.t)}`}. Pick the right number to change it.`),
         h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, 'aria-pressed': add ? null : String(v === r.v), onclick: () => {
           sheet = null;
-          if (add) { const next = all[i + 1]; addRoll(view.id, v, 'late', next ? (r.t + next.t) / 2 : r.t + 1); say(`Added ${v} after roll ${i + 1}.`); }
+          if (add) { const next = all[i + 1]; addRoll(view.id, v, 'late', IGC.turns ? IGC.turns.missed(st, view.id, r.id, Date.now()) : next ? (r.t + next.t) / 2 : r.t + 1); say(`Added ${v} after roll ${i + 1}.`); }
           else if (v !== r.v) { saveRoll(r.id, { ...strip(r), v }); say(`Roll ${i + 1} is now ${v}.`, () => saveRoll(r.id, strip(r))); } else draw();
         } }, v))),
         !add && turns && turns.rollPart(view.id, st.game[view.id], r.id, () => { sheet = null; }),

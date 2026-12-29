@@ -8,7 +8,7 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
 
   /* Someone else rolls next: only this phone knows it until the roll is logged. */
   const chosen = r => { const u = view().up, last = r.rolls[r.rolls.length - 1]; return u && u.at === (last ? last.id : '') ? u.who : null; };
-  const upNext = gid => { const r = read(gid); return r.on ? chosen(r) : null; }; // goes on the roll as `by`
+  const upNext = gid => { const r = read(gid); return r.on && !(r.now && r.now.waiting) ? chosen(r) : null; }; // goes on the roll as `by`
 
   const saveOrder = (gid, ids, all, max) => {
     const g = state().game[gid], old = T.orders(g), t = all ? 0 : Date.now(); view().up = null;
@@ -17,24 +17,52 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
     say(!ids.length ? r.timer ? 'The timer is off. The times so far stay.' : 'Turns aren’t tracked any more. The times so far stay.' : !r.timer ? `${name(r.next)} rolls next.` : r.rolls.length ? 'The timer is changed.' : `${name(r.next)} goes first.`, () => { const { orders, ...rest } = state().game[gid]; saveGame(gid, old.length ? { ...rest, orders: old } : rest); });
   };
 
+  /* ---- Passing the dice ----
+     A pass needs a roll first, so saying it twice, or tapping on two phones, can't skip anyone. And one that comes just
+     after the next player's roll is late, not a pass by the next player. */
+  let seen = { gid: null, turn: null, at: 0 };
+  const spot = (gid, r) => { const t = r.now ? r.now.rolls[0] : ''; if (seen.gid !== gid) seen = { gid, turn: t, at: 0 }; else if (seen.turn !== t) seen = { gid, turn: t, at: Date.now() }; };
+  const stuck = (gid, r) => { // why the dice can't be passed right now
+    spot(gid, r); const cur = r.now, who = cur && name(cur.who);
+    return !cur ? 'The clock starts with the first roll. After that the dice can be passed.' : cur.waiting ? `${who} has the dice already. If a roll was missed, tap it in.`
+      : r.turns.length > 1 && Date.now() - seen.at < 4000 ? `It’s already ${who}’s turn.` : !r.nextPass ? 'This game has too many turns to go on timing.' : null;
+  };
+  let asking = false;
+  const hand = async (gid, how) => { // gives { ok, text }, or null when there is nothing to do
+    let r = read(gid); if (state().game[gid].end || !r.on || asking) return null;
+    let no = stuck(gid, r); if (no) return { ok: false, text: no };
+    if (Date.now() - (store.at || 0) > 9000 && !store.error) { // this phone may have missed something: look first
+      asking = true; try { await Promise.race([store.sync(), new Promise(ok => setTimeout(ok, 3000))]); } finally { asking = false; }
+      const g = state().game[gid]; if (!g || g.end || g.gone) return null; r = read(gid); if (!r.on) return null; no = stuck(gid, r); if (no) return { ok: false, text: no };
+    }
+    const last = r.rolls[r.rolls.length - 1], pick = chosen(r), to = pick || r.next, from = r.now.who; view().up = null;
+    if (navigator.vibrate) navigator.vibrate(15);
+    change(T.passId(gid, r.nextPass), { g: gid, t: Math.max(Date.now(), Math.ceil(last.t) + 1), at: last.id, ...(pick && { who: pick }), ...(how && { how }) });
+    return { ok: true, text: `${name(from)} passed the dice. It’s ${name(to)}’s turn.` };
+  };
+  const passed = gid => { const r = read(gid), cur = r.now; return cur && cur.waiting ? { id: cur.rolls[0], who: cur.who } : null; }; // the dice were passed and nobody has rolled yet
+  const unhand = gid => { const p = passed(gid); if (!p) return false; view().up = null; const was = entry(p.id); change(p.id, { ...was, gone: true }); const c = read(gid).now; say(`The pass is taken back.${c ? ` It’s still ${name(c.who)}’s turn.` : ''}`, () => change(p.id, was)); return true; };
+  const give = (gid, who) => { const p = passed(gid), r = read(gid), before = r.turns[r.turns.length - 2]; if (who === p.who) return; if (before && before.who === who) return unhand(gid); change(p.id, { ...entry(p.id), who }); };
+
   /* Above the number pad: whose turn it is and how long it has been. */
   const part = (gid, g) => {
-    const r = read(gid); if (g.end) return null;
+    const r = read(gid); if (g.end) return null; if (r.on) spot(gid, r);
     if (!r.on) return h('div.turn.off', {}, h('button', { id: 'set-order', onclick: () => openOrder(gid) }, r.ever ? 'Track turns again' : 'Set the player order and time turns'));
-    const next = chosen(r) || r.next, cur = r.now, long = r.turns.find(t => t.long);
+    const next = chosen(r) || r.next, cur = r.now, long = r.turns.find(t => t.long), wait = cur && cur.waiting;
     return h('div.turn', {},
       cur ? h('div.now', {}, h('p.whose', {}, one(cur.who, g), h('b', {}, `${name(cur.who)}’s turn`), r.paused && h('small', {}, 'Paused')),
         h('strong', { id: 'clock', role: 'timer', class: r.paused ? 'still' : null }, T.clock(cur.timed ? cur.ms : 0)),
         r.paused ? h('button.go', { id: 'pause', onclick: () => { const p = state().set[T.pauseId(gid, r.paused.n)]; setPause(gid, r.paused.n, { from: p.from, to: Date.now() }, 'play goes on'); } }, 'Resume')
           : r.nextPause && h('button', { id: 'pause', onclick: () => setPause(gid, r.nextPause, { from: Date.now() }, 'paused') }, 'Pause'))
         : h('p', {}, 'The clock starts with the first roll.'),
-      r.paused && h('p.soft', {}, 'The clock stands still. The next roll starts it again too.'),
+      cur && h('button.main.pass', { id: 'pass-dice', disabled: cur.waiting, onclick: async () => { const x = await hand(gid); if (x && !x.ok) say(x.text); } }, cur.waiting ? `Waiting for ${name(cur.who)} to roll` : `Pass the dice to ${name(next)}`),
+      r.paused && h('p.soft', {}, cur.waiting ? 'The clock stands still. The next roll starts it again too.' : 'The clock stands still. A roll or a pass starts it again too.'),
       cur && !cur.timed && h('p.soft', {}, 'This turn isn’t timed, because its roll was added later.'),
-      h('div.next', { role: 'group', 'aria-label': 'Who rolls next' }, h('span', {}, 'Next roll'), r.order.map(id => h('button.chip', { id: `next-${id}`, 'aria-pressed': String(id === next), onclick: () => { const last = r.rolls[r.rolls.length - 1]; view().up = id === r.next ? null : { who: id, at: last ? last.id : '' }; draw(); } }, icon(id, g), name(id)))),
+      h('div.next', { role: 'group', 'aria-label': 'Who rolls next' }, h('span', {}, wait ? 'Someone else has the dice? Tap them.' : 'Next roll'), r.order.map(id => h('button.chip', { id: `next-${id}`, 'aria-pressed': String(id === next), onclick: () => { if (wait) return give(gid, id); const last = r.rolls[r.rolls.length - 1]; view().up = id === r.next ? null : { who: id, at: last ? last.id : '' }; draw(); } }, icon(id, g), name(id)))),
       long && longNote(long));
   };
   const entry = id => { const { ...x } = state().roll[id] || state().set[id]; return x; }; // a roll, or a pass
-  const change = (id, x) => state().roll[id] ? saveRoll(id, x) : store.put('set', id, x, `${label(x.g)}: ${x.gone ? 'pass taken back' : `${name(x.who)}’s turn`}`);
+  const change = (id, x) => state().roll[id] ? saveRoll(id, x) : store.put('set', id, x, `${label(x.g)}: ${x.gone ? 'pass taken back' : x.who ? `${name(x.who)}’s turn` : 'dice passed'}`);
   const flag = (t, x) => { const id = t.rolls[0], e = entry(id); delete e.skip; delete e.ok; change(id, { ...e, ...x }); };
   const longNote = t => h('p.long', { role: 'status' }, `${name(t.who)}’s turn ${t.open ? 'has been going' : 'lasted'} ${T.clock(t.ms)}. Was that a break? `,
     h('button.link', { id: 'leave-out', onclick: () => { flag(t, { skip: true }); say(`That turn isn’t counted in ${name(t.who)}’s times.`, () => flag(t, {})); } }, 'Yes, leave it out'), h('button.link', { id: 'it-counts', onclick: () => flag(t, { ok: true }) }, 'No, it counts'));
@@ -47,7 +75,7 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
       known.length > 0 && h('div.table', {}, h('table', {}, h('thead', {}, h('tr', {}, ['', 'Turns', 'Average', 'Longest', 'Total'].map(x => h('th', { scope: 'col' }, x)))),
         h('tbody', {}, r.people.map(p => h('tr', {}, h('th', { scope: 'row' }, h('span.one', {}, one(p.id, g), h('b', {}, name(p.id)))), h('td', {}, p.turns, over && p.over > 0 && h('small', {}, `${p.over} over`)), h('td', { class: p.average === slow && slow ? 'slow' : null }, cell(p.average)), h('td', {}, cell(p.longest)), h('td', {}, p.timed ? cell(p.total) : '–')))))),
       long && longNote(long),
-      h('p.soft', {}, r.timer ? 'Pauses aren’t counted. ' : 'A turn runs from a player’s roll to the next player’s roll, without pauses. ', r.people.some(p => p.over) && 'Over means past the limit. ', g.end ? 'The last one ended when the result was saved.' : 'The turn being played counts once it’s over.', slow > 0 && ' The slowest average is yellow.'),
+      h('p.soft', {}, r.timer ? 'Pauses aren’t counted. ' : r.rolls.some(x => x.how === 'pass') ? 'A turn ends when the dice are passed, or when the next player rolls. Pauses aren’t counted. ' : 'A turn runs from a player’s roll to the next player’s roll, without pauses. ', r.people.some(p => p.over) && 'Over means past the limit. ', g.end ? 'The last one ended when the result was saved.' : 'The turn being played counts once it’s over.', slow > 0 && ' The slowest average is yellow.'),
       r.timer ? every(gid, g, r) : !g.end && r.on && h('button.link', { id: 'set-order', onclick: () => openOrder(gid) }, 'Change the player order'));
   };
 
@@ -128,7 +156,7 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
 
   /* In a roll's pop-up. */
   const rollPart = (gid, g, id, done) => {
-    const r = read(gid); if (!r.ever) return null; const who = r.who[id], t = r.turns.find(x => x.rolls.includes(id)), first = t && t.rolls[0] === id, all = r.order.length ? r.order : g.sides.flatMap(s => s.p);
+    const r = read(gid); if (!r.ever) return null; const who = r.who[id], t = r.turns.find(x => x.rolls.includes(id)), first = t && t.rolls.find(x => state().roll[x]) === id, all = r.order.length ? r.order : g.sides.flatMap(s => s.p);
     const mark = by => { const { ...roll } = state().roll[id]; if (by) roll.by = by; else delete roll.by; saveRoll(id, roll); }, was = state().roll[id].by;
     return h('div.whose-roll', {}, h('h3', {}, 'Whose roll was it?'),
       h('div.chips', {}, all.map(p => h('button.chip', { id: `whose-${p}`, 'aria-pressed': String(p === who), onclick: () => { done(); if (p === who) return draw(); mark(p); say(`That roll is ${name(p)}’s. The rolls after it follow the order.`, () => mark(was)); } }, one(p, g), name(p)))),
@@ -185,5 +213,5 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
     if (!busy && r.now.long && !document.querySelector('.turn .long')) draw.soft();
   };
   const finish = (gid, g) => T.orders(g).some(o => o.ids.length) && !g.nodate && !g.notime ? { ...g, done: Date.now() } : g; // ends the last turn
-  return { part, table, timer, glance, rollPart, sheet, upNext, tick, rest, finish, owners: gid => read(gid).who };
+  return { part, table, timer, glance, rollPart, sheet, upNext, hand, passed, unhand, tick, rest, finish, owners: gid => read(gid).who };
 };

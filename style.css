@@ -88,7 +88,7 @@ h1 .face{width:1.15em;height:1.15em;vertical-align:-.24em;margin-right:.18em;lin
 .key{font-size:14px;color:var(--soft);display:flex;align-items:center;gap:8px;margin:4px 0 10px}.key u{width:22px;height:4px;background:#ff5a41}
 .pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .pad button{min-height:54px;font-size:26px;font-weight:700;background:#fff;color:#21122b;padding:4px}
-.pad .seven{background:var(--sun)}.pad .undo{font-size:17px;background:var(--tile);color:#fff}.pad .undo:disabled{color:#9a84a8}
+.pad .seven{background:var(--sun)}.pad .undo{font-size:17px;line-height:1.2;background:var(--tile);color:#fff}.pad .undo:disabled{color:#9a84a8}
 .log{display:flex;flex-wrap:wrap;gap:6px}
 .log button{width:52px;min-height:52px;padding:2px;font-weight:700;font-size:19px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}.log .seven{background:var(--sun);color:#21122b}.log .seven small{color:#4f3d16}.log small{font-size:13px;font-weight:400}
 .voice{margin:16px 0 0}.voice button{width:100%;font-weight:600}.voice button[aria-pressed=true]{background:var(--sun);color:#21122b}.voice p{margin:8px 0 0;font-size:15px}
@@ -101,6 +101,7 @@ h1 .face{width:1.15em;height:1.15em;vertical-align:-.24em;margin-right:.18em;lin
 .times{margin-top:18px}.times .table{margin:0 0 10px}.times .slow{color:var(--sun);font-weight:700}.times thead th{white-space:nowrap}
 .timer .turn{margin:0;transition:background .3s}.timer .turn[data-state=soon]{background:#6b4a12}.timer .turn[data-state=over]{background:#a8200f}.turn[data-state=over] :is(.soft,.next>span,.note){color:#ffe0d9}.timer .now strong{font-size:64px;line-height:1}.timer .now .note{margin:0;font-size:15px;color:var(--soft)}
 .left{height:10px;border-radius:5px;background:#0003;overflow:hidden;margin:10px 0 0}.left i{display:block;height:100%;border-radius:5px;background:var(--sun);transition:width 1s linear}.pass{background:var(--sun);color:#21122b;min-height:76px;font-size:24px;margin-top:12px}.turn>.whose span{margin-left:auto;font-size:15px;color:var(--soft)}
+.pass:disabled{background:none;border:2px solid var(--line);color:#fff;font-size:18px;min-height:64px;opacity:1}#pass-dice:not(:disabled){font-size:20px;min-height:64px}
 .extras{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}.extras .link{color:#fff;padding:4px 0}.timer.idle{padding-top:12px;padding-bottom:12px}.timer.idle>button{width:100%;font-weight:600}
 .limit{display:grid;grid-template-columns:64px 1fr 64px;gap:10px;align-items:center;text-align:center;margin-bottom:12px}.limit strong{font-size:34px;font-variant-numeric:tabular-nums}.limit button{font-size:28px;min-height:56px;padding:0}
 .log.wide button{width:64px;font-size:17px}.log .late{background:#a8200f;color:#fff}.log .late small{color:#ffe0d9}
