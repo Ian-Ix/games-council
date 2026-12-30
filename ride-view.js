@@ -84,19 +84,19 @@ IGC.rideView = ({ h, store, state, view, draw, say, icon, pawn, paint, name, nam
 
   const part = (gid, g) => {
     const st = state(), r = R.read(st, gid), v = view(); if (!r) return null;
-    if (!r.has && !v.ride && (g.end || g.nodate || g.notime)) return h('section.band.ride', {}, h('button.link', { id: 'ride-add', onclick: () => { v.ride = true; draw(); } }, 'Add the board and tickets'));
+    if (!r.has && !v.ride && (g.end || g.nodate || g.notime)) return [holders(gid, g, r), h('section.band.ride', {}, h('button.link', { id: 'ride-add', onclick: () => { v.ride = true; draw(); } }, 'Add the board'))];
     const n = g.sides.length, sum = R.score(r.map, r.own, r.cards, n), list = g.sides.map((x, i) => who(g, i)), side = v.side != null && v.side < n ? v.side : null, sel = { side, card: side == null ? null : v.card };
     const pick = i => { v.side = i; v.card = null; draw(); }, one = i => g.sides[i].p.map(id => [pawn(id, g), icon(id, g)]);
     const doubts = R.doubts(r.map, r.own, r.cards, n, list, r.marks);
-    const x = side != null && sum.sides[side], plus = k => k ? (k < 0 ? '−' : '+') + Math.abs(k) : '0';
+    const x = side != null && sum.sides[side];
     const seeCard = k => { v.card = v.card === k ? null : k; draw(); };
     const swatch = c => h('i.swatch', { style: `background:${c}` });
-    return h('section.band.ride', {},
+    return [holders(gid, g, r), h('section.band.ride', {},
       h('h2', {}, 'The board'),
       more.ride && more.ride.board({ gid, g, r, names: list, color: i => color(g.sides[i].p[0], g), redraw: draw, h, take: (own, check, notes, marks) => { const now = R.read(state(), gid); if (now) saveBoard(gid, now, { own, check, notes, marks }, 'read from a photo', 'The board is filled in from the photo.'); } }),
       h('div.chips.tight', { role: 'group', 'aria-label': 'Show' }, h('button.chip', { id: 'side-all', 'aria-pressed': String(side == null), onclick: () => pick(null) }, 'Everyone'),
         list.map((nm, i) => h('button.chip', { id: `side-${i}`, 'aria-pressed': String(side === i), onclick: () => pick(i) }, one(i), nm))),
-      h('p.soft', {}, side == null ? 'Tap a route to say who has it. Pick a player to fill in their routes and tickets.' : `Tap a route to give it to ${list[side]}. Tap it again to take it back.`),
+      h('p.soft', {}, side == null ? 'Tap a route to say who has it. Pick a player to fill in their routes.' : `Tap a route to give it to ${list[side]}. Tap it again to take it back.`),
       board(gid, r, g, sum, sel),
       h('button.quiet.zoom', { id: 'zoom', 'aria-pressed': String(!!v.big), onclick: () => { v.big = !v.big; draw(); } }, v.big ? 'Show the whole map' : 'Zoom in'),
       (doubts.length > 0 || r.notes.length > 0 || r.check.length > 0) && h('div.doubts', {}, h('h3', {}, 'Worth a check'),
@@ -107,18 +107,61 @@ IGC.rideView = ({ h, store, state, view, draw, say, icon, pawn, paint, name, nam
         h('tbody', {}, sum.sides.map((y, i) => h('tr', {}, h('th', { scope: 'row' }, h('button.link', { onclick: () => pick(i) }, one(i), list[i])), h('td', {}, y.routes), h('td', {}, plus(y.tickets), h('small', {}, `${y.done} of ${y.cards.length}`)), h('td', {}, y.long.n, y.bonus > 0 && h('small', {}, plus(y.bonus))), h('td', {}, h('b', {}, y.total)))))))
         : [h('p.sum', {}, h('b', {}, x.total), ` ${list[side]} so far: routes ${x.routes}, tickets ${plus(x.tickets)}, longest path ${plus(x.bonus)}. ${trains(Math.max(0, r.m.trains - x.trains))} left.`),
           h('h3', {}, `${list[side]}’s tickets`),
-          more.ride && more.ride.tickets({ gid, g, r, side, name: list[side], redraw: draw, h, take: (cards, check) => {
-            const now = R.read(state(), gid); if (!now) return;
-            const have = new Set(now.cards[side].map(cardKey)), add = cards.filter(c => !have.has(cardKey(c)));
-            saveCards(gid, now, side, [...now.cards[side], ...add], [...new Set([...now.checkCards[side], ...check])], `${list[side]}’s tickets read from a photo`, `${add.length} ${add.length === 1 ? 'ticket' : 'tickets'} added for ${list[side]}.`);
-          } }),
           x.cards.length > 0 && h('ul.cards', {}, x.cards.map((c, k) => h('li', {},
             h('button.card', { id: `card-${k}`, 'aria-pressed': String(sel.card === k), onclick: () => seeCard(k) }, swatch(c.path ? LINES[k % LINES.length] : 'transparent'),
               h('span', {}, between(r.m, c.a, c.b), h('small', {}, c.path ? `Finished with ${trains(c.path.reduce((t, id) => t + r.m.tracks[id].n, 0))}: ${stops(r.m, c).join(', ')}` : 'Not finished'), r.checkCards[side].includes(cardKey([c.a, c.b])) && h('small.hot', {}, 'The photo wasn’t clear. Check this one.')),
               h('b', { class: c.path ? 'up' : 'down' }, plus(c.path ? c.v : -c.v))),
             h('button.quiet', { 'aria-label': `Change ${between(r.m, c.a, c.b)}`, onclick: () => open({ ride: 'card', game: gid, side, at: k }) }, 'Change')))),
           h('div.acts.row2', {}, h('button', { id: 'add-card', onclick: () => open({ ride: 'card', game: gid, side, at: null }) }, 'Add a ticket'), h('button', { id: 'add-route', onclick: () => open({ ride: 'from', game: gid, side }) }, 'Add a route by name')),
-          x.long.n > 0 && h('button.card.long', { 'aria-pressed': String(sel.card === 'long'), id: 'card-long', onclick: () => seeCard('long') }, swatch('#c79100'), h('span', {}, 'Longest path', h('small', {}, trains(x.long.n))), h('b', { class: x.bonus ? 'up' : null }, plus(x.bonus)))]);
+          x.long.n > 0 && h('button.card.long', { 'aria-pressed': String(sel.card === 'long'), id: 'card-long', onclick: () => seeCard('long') }, swatch('#c79100'), h('span', {}, 'Longest path', h('small', {}, trains(x.long.n))), h('b', { class: x.bonus ? 'up' : null }, plus(x.bonus)))])];
+  };
+
+  /* ---- Everyone's tickets: for each player a box to type a city in, and photos where Claude can read them ---- */
+  const CAMERA = 'M4 8h3.500L9 5.500h6L16.500 8H20v11H4zM12 10.200a3.300 3.300 0 1 0 0 6.600 3.300 3.300 0 0 0 0-6.600z';
+  const plus = k => k ? (k < 0 ? '−' : '+') + Math.abs(k) : '0', tickets = n => `${n} ${n === 1 ? 'ticket' : 'tickets'}`;
+  const holders = (gid, g, r) => {
+    const v = view(), any = Object.keys(r.own).length > 0, photos = more.ride && more.ride.tickets;
+    if (!r.has && !v.tix) return h('section.band.ride', {}, h('h2', {}, 'Tickets'), h('p.soft', {}, `Type in each player’s tickets${photos ? ', or take pictures of them' : ''}.`), h('button.wide', { id: 'tix-add', onclick: () => { v.tix = true; draw(); } }, 'Add everyone’s tickets'));
+    const sum = R.score(r.map, r.own, r.cards, g.sides.length);
+    return h('section.band.ride', {}, h('h2', {}, 'Tickets'), h('p.soft', {}, `Type a city and pick the ticket${photos ? ', or take pictures of the cards' : ''}. Tap a ticket to change it.`),
+      h('ul.holders', {}, g.sides.map((x, i) => {
+        const y = sum.sides[i], nm = who(g, i);
+        return h('li', {}, h('div.holder', {}, x.p.map(id => [pawn(id, g), icon(id, g)]), h('h3', {}, nm), h('small', {}, !y.cards.length ? 'No tickets yet' : any ? `${y.done} of ${tickets(y.cards.length)} finished, ${plus(y.tickets)}` : tickets(y.cards.length))),
+          y.cards.length > 0 && h('ul.held', {}, y.cards.map((c, k) => h('li', {}, h('button', { id: `held-${i}-${k}`, onclick: () => open({ ride: 'card', game: gid, side: i, at: k }) },
+            h('span', {}, between(r.m, c.a, c.b), any && !c.path && h('small', {}, 'Not finished'), r.checkCards[i].includes(cardKey([c.a, c.b])) && h('small.hot', {}, 'The photo wasn’t clear. Check this one.')),
+            h('b', { class: any ? c.path ? 'up' : 'down' : null }, any ? plus(c.path ? c.v : -c.v) : c.v))))),
+          entry(gid, g, r, i, nm),
+          photos && more.ride.tickets({ gid, g, r, side: i, name: nm, redraw: draw, h, mark: () => s('svg', { viewBox: '0 0 24 24', class: 'line', 'aria-hidden': 'true' }, s('path', { d: CAMERA })), take: (cards, check) => {
+            const now = R.read(state(), gid); if (!now) return;
+            const have = new Set(now.cards[i].map(cardKey)), add = cards.filter(c => !have.has(cardKey(c)));
+            saveCards(gid, now, i, [...now.cards[i], ...add], [...new Set([...now.checkCards[i], ...check])], `${nm}’s tickets read from a photo`, `${tickets(add.length)} added for ${nm}.`);
+          } }));
+      })));
+  };
+  /* The box to type in. Its list changes as the letters come, without drawing the page again, so the keyboard stays. */
+  const entry = (gid, g, r, i, nm) => {
+    const box = h('ul.finds', { id: `finds-${i}`, role: 'listbox', 'aria-label': `Tickets for ${nm}`, hidden: true, onmousedown: e => e.preventDefault() }); let list = [], at = 0;
+    const add = c => {
+      field.value = ''; const now = R.read(state(), gid); if (!now) return;
+      const text = `${nm} has ${between(now.m, c[0], c[1])}.`; if (now.cards[i].some(x => cardKey(x) === cardKey(c))) { draw(); return say(text); }
+      saveCards(gid, now, i, [...now.cards[i], c], now.checkCards[i], text, text); draw();
+    };
+    const other = () => { field.value = ''; field.blur(); open({ ride: 'card', game: gid, side: i, at: null, other: true }); };
+    const show = () => {
+      const now = R.read(state(), gid) || r, mine = new Set(now.cards[i].map(cardKey)); list = R.find(r.m, field.value).filter(c => !mine.has(cardKey(c))).slice(0, 8); at = Math.min(at, Math.max(0, list.length - 1));
+      const typed = !!field.value.trim(), has = c => now.cards.findIndex((l, k) => k !== i && l.some(x => cardKey(x) === cardKey(c)));
+      box.hidden = !typed; field.setAttribute('aria-expanded', String(typed)); field.setAttribute('aria-activedescendant', typed && list.length ? `find-${i}-${at}` : '');
+      box.replaceChildren(...typed ? [...list.map((c, k) => { const o = has(c); return h('li', { id: `find-${i}-${k}`, role: 'option', 'aria-selected': String(k === at), onclick: () => add(c) }, h('span', {}, between(r.m, c[0], c[1]), o >= 0 && h('small', {}, `${who(g, o)} has this one`)), h('b', {}, c[2])); }),
+        !list.length && h('li.none', {}, 'No ticket fits that.'), h('li.other', { id: `find-${i}-other`, role: 'option', 'aria-selected': 'false', onclick: other }, 'Pick two cities yourself')].filter(Boolean) : []);
+    };
+    const field = h('input', { id: `type-${i}`, type: 'text', role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': `finds-${i}`, autocomplete: 'off', autocorrect: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'done', placeholder: 'Type a city', 'aria-label': `Add a ticket for ${nm}: type a city`,
+      oninput: () => { at = 0; show(); const seen = window.visualViewport, low = seen ? seen.offsetTop + seen.height : innerHeight; if (!box.hidden && box.getBoundingClientRect().bottom > low - 70) field.closest('.entry').scrollIntoView({ block: 'start' }); }, // above the keyboard onfocus: show, onblur: () => setTimeout(() => { if (document.activeElement !== field) box.hidden = true; }, 150),
+      onkeydown: e => {
+        if (e.key === 'Enter') { e.preventDefault(); if (list[at] && field.value.trim()) add(list[at]); }
+        else if (/^Arrow(Up|Down)$/.test(e.key) && list.length) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; show(); }
+        else if (e.key === 'Escape' && field.value) { e.stopPropagation(); field.value = ''; show(); }
+      } });
+    return h('div.entry', {}, field, box);
   };
   const stops = (m, c) => { let at = c.a; return [city(m, at), ...c.path.map(id => { const t = m.tracks[id]; at = t.a === at ? t.b : t.a; return city(m, at); })]; };
 

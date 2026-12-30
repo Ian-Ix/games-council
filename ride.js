@@ -145,6 +145,30 @@
     return out;
   };
 
+  /* Tickets that fit what someone types: any part of either city, in any order, "la ny" and "dc" too. Small slips are forgiven.
+     The city that was typed comes first in each answer: [city, city, points]. */
+  const NICK = { nyc: 'NYC', dc: 'WAS', okc: 'OKC', nola: 'NOL', soo: 'SSM', big: 'NYC' };
+  const plain = x => String(x).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ' ').replace(/\bst\b(?=\s+l)/g, 'saint').replace(/\bst\b(?=\s+m)|\bsainte\b/g, 'ste').split(' ').filter(Boolean);
+  const slips = (a, b) => { // how many letters apart
+    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; }
+    return row[b.length];
+  };
+  const find = (m, text) => {
+    const typed = plain(text).filter(w => w !== 'to' && w !== 'and'); if (!typed.length) return [];
+    const words = {}, short = {}; Object.entries(m.cities).forEach(([c, [n]]) => { words[c] = plain(n); short[c] = words[c].length > 1 ? words[c].map(w => w[0]).join('') : ''; });
+    const search = loose => {
+      const fits = (c, w) => NICK[w] === c || short[c] === w ? 2 : words[c].some(x => x.startsWith(w)) ? 1 : loose && w.length > 3 && words[c].some(x => [w.length - 1, w.length, w.length + 1].some(n => slips(w, x.slice(0, n)) <= (w.length > 6 ? 2 : 1))) ? 1 : 0;
+      return m.cards.map(c => {
+        const hit = typed.map(w => /^\d+$/.test(w) ? (String(c[2]).startsWith(w) ? [0, 0, 1] : [0, 0, 0]) : [fits(c[0], w), fits(c[1], w), 0]);
+        if (hit.some(x => !x[0] && !x[1] && !x[2])) return null;
+        const first = hit.find(x => x[0] || x[1]) || [1, 0], turn = first[1] > first[0], a = turn ? c[1] : c[0], b = turn ? c[0] : c[1], lead = plain(m.cities[a][0]).join(' ');
+        return { c: [a, b, c[2]], rank: hit.some(x => x[0] === 2 || x[1] === 2) || lead.startsWith(typed.join(' ')) || lead.startsWith(typed[0]) ? 0 : 1, name: lead + ' ' + m.cities[b][0] };
+      }).filter(Boolean).sort((x, y) => x.rank - y.rank || (x.name < y.name ? -1 : 1)).map(x => x.c);
+    };
+    const exact = search(false); return exact.length ? exact : search(true);
+  };
+
   /* ---- Saved with the game, as rows of kind 'set': one for the board, one for each side's tickets,
      so that people on different phones can fill in their own tickets at the same time. ---- */
   const boardId = gid => 'rideb' + gid, cardsId = (gid, i) => 'ridet' + 'abcdefghijklmnop'[i] + gid;
@@ -165,5 +189,5 @@
     const g = st.game[gid], s = score(r.map, r.own, r.cards, g.sides.length);
     st.game[gid] = { ...g, sides: g.sides.map((x, i) => x.typed ? x : { ...x, score: s.sides[i].total }) };
   });
-  IGC.ride = { MAPS, connect, longest, score, winners, doubts, boardId, cardsId, read, fill };
+  IGC.ride = { MAPS, connect, longest, score, winners, doubts, find, boardId, cardsId, read, fill };
 }
