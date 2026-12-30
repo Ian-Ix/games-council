@@ -88,7 +88,7 @@
       beats(1, 13, .5).forEach((t, i) => a(head, [at(0, 0), at(3, 5, 'rotate(16deg)'), at(0, 0)], { from: t, ms: BEAT / 2, o: '34px 26px', back: false }));
       [...plumes.children].forEach((p, i) => a(p, [{ ...at(34, 20), opacity: 1 }, { ...at(34 + (i - 4) * 13, -8 - i % 3 * 9, `rotate(${i * 50}deg)`), opacity: 1, offset: .25, easing: 'ease-in-out' }, { ...at(30 + (i - 4) * 17, 66, `rotate(${i * 50 + 300}deg)`), opacity: 0 }], { from: HIT, ms: 2600 + i * 90, ease: 'ease-out', back: false }));
     },
-    /* Stomps twice, hard. The cap comes flying after it, and gets tossed again. */
+    /* Stomps twice, hard. The cap comes flying after it, and gets tossed again. In between it rocks back on its heel and wiggles its toes. */
     foot: (s, a, shake) => {
       const [cap] = part(s, 'cap'), [toes] = part(s, 'toes'), rest = [...s.children].filter(e => e !== cap), O = '32px 60px';
       const foot = node(s, ''); rest.forEach(e => foot.append(e)); foot.append(cap);
@@ -99,8 +99,17 @@
       const spin = [['translate(20px,-190px) rotate(-700deg)'], ['translate(0px,3px) rotate(0deg)'], ['translate(0px,0px) rotate(0deg)']].map(([transform]) => ({ transform }));
       a(cap, spin, { from: 1000, ms: HIT - 960, ease: 'ease-in', o: '49px 14px', hide: true });
       [3, 9].forEach(n => a(cap, [{ transform: 'translate(0px,0px) rotate(0deg)', easing: 'ease-out' }, { transform: 'translate(0px,-58px) rotate(360deg)', easing: 'ease-in' }, { transform: 'translate(0px,0px) rotate(720deg)' }], { from: beat(n), ms: BEAT * 2, ease: 'linear', o: '49px 14px', back: false }));
-      [...toes.children].forEach((t, i) => a(t, [at(0, 0), at(0, -5), at(0, 0)], { from: beat(1) + i * 70, ms: BEAT, n: 11, o: O, back: false }));
-      beats(1, 13).forEach((t, i) => { const stomp = i % 4 === 3; if (stomp) shake(t + BEAT * .8); a(foot, stomp ? [at(0, 0), { ...at(0, -20, 'rotate(-7deg)'), easing: 'ease-in' }, { ...at(0, 0, 'scale(1.080,.9)'), offset: .82 }, at(0, 0)] : [{ transform: 'rotate(0deg)' }, { transform: `rotate(${i % 2 ? 4 : -4}deg)` }, { transform: 'rotate(0deg)' }], { from: t, ms: BEAT, o: O, back: false }); });
+      const solo = [[1, 2], [5, 3]]; toes.append(toes.nextElementSibling); // from which beat, and for how many. The nail goes with its toe
+      [...toes.children].forEach((t, k) => { // each toe bends up from its own root, one after the other
+        const i = k % 5, x = [9.5, 19, 26.5, 33.2, 39.2][i], up = [1.42, 1.62, 1.66, 1.7, 1.74][i], lean = [-9, -8, -4, 3, 9][i];
+        a(t, [{ transform: 'rotate(0deg) scale(1,1)' }, { transform: `rotate(${lean}deg) scale(.96,${up})` }, { transform: 'rotate(0deg) scale(1,1)' }], { from: HIT + 200 + i * 62, ms: 310, n: 18, o: `${x}px 55px`, back: false });
+      });
+      solo.forEach(([n, len]) => {
+        const T = len * BEAT, on = 150 / T, off = 1 - 130 / T, turn = d => ({ transform: `rotate(${d}deg)` });
+        a(foot, [turn(0), { ...turn(21), offset: on }, { ...turn(16), offset: (on + off) / 2 }, { ...turn(21), offset: off }, turn(0)], { from: beat(n), ms: T, o: '56px 59px', back: false });
+        a(toes, [{ transform: 'scale(1)' }, { transform: 'scale(1.160)', offset: on }, { transform: 'scale(1.160)', offset: off }, { transform: 'scale(1)' }], { from: beat(n), ms: T, o: '30px 55px', back: false });
+      });
+      beats(1, 13).forEach((t, i) => { const stomp = i % 4 === 3; if (stomp) shake(t + BEAT * .8); if (solo.some(([n, len]) => i + 1 >= n && i + 1 < n + len)) return; a(foot, stomp ? [at(0, 0), { ...at(0, -20, 'rotate(-7deg)'), easing: 'ease-in' }, { ...at(0, 0, 'scale(1.080,.9)'), offset: .82 }, at(0, 0)] : [{ transform: 'rotate(0deg)' }, { transform: `rotate(${i % 2 ? 4 : -4}deg)` }, { transform: 'rotate(0deg)' }], { from: t, ms: BEAT, o: O, back: false }); });
     },
     /* Everyone without a picture: their letter flips like a coin and gets a crown. */
     letter: (s, a) => {
@@ -162,7 +171,7 @@
       meatball: () => { hiss(250, 1.15, .34, 130, 'bandpass', 1.4, 320); tone(1330, 210, .22, .3, 'sine', 620); tone(HIT, 170, .3, .6, 'sine', 50); hiss(HIT, .3, .5, 900, 'lowpass'); [4, 8, 12].forEach(b => tone(beat(b), 230, .3, .2, 'sine', 520)); },
       drink: () => { for (let i = 0; i < 9; i++) hiss(700 + i * 108, .07, .24, 1700 + i % 2 * 900, 'bandpass', 2); tone(HIT, 300, .1, .6, 'sine', 90); hiss(HIT, 3.8, .15, 3200, 'bandpass', .6, 6400); for (let i = 0; i < 16; i++) tone(HIT + 300 + i * 290, 620 + mix(i) * 900, .06, .07, 'sine', 1500 + mix(i + 9) * 700); },
       conure: () => { for (let i = 0; i < 9; i++) hiss(260 + i * 145, .09, .2, 700, 'bandpass', .9, 300); [HIT + 40, HIT + 190, HIT + 340, beat(4), beat(4.4), beat(7.5), beat(10), beat(10.4)].forEach((ms, i) => tone(ms, 2200 + i % 3 * 260, .13, .12, 'square', 3300 - i % 2 * 1500)); },
-      foot: () => { [550, HIT, beat(4.8), beat(8.8)].forEach(ms => { tone(ms, 105, .42, .95, 'sine', 34); hiss(ms, .22, .4, 260, 'lowpass'); }); [1000, beat(3), beat(9)].forEach(ms => tone(ms, 420, .5, .09, 'sine', 1250)); },
+      foot: () => { [550, HIT, beat(4.8), beat(8.8)].forEach(ms => { tone(ms, 105, .42, .95, 'sine', 34); hiss(ms, .22, .4, 260, 'lowpass'); }); [1000, beat(3), beat(9)].forEach(ms => tone(ms, 420, .5, .09, 'sine', 1250)); [[1, 2], [5, 3]].forEach(([n, len]) => { for (let k = 0; k < len * 5; k++) tone(beat(n) + 120 + k * 80, hz(79 + [0, 2, 4, 7, 9][k % 5]), .07, .11, 'triangle'); }); },
       letter: () => [0, 1, 2, 3, 4].forEach(i => tone(1250 + i * 90, hz(84 + [0, 4, 7, 12, 16][i]), .5, .09, 'sine'))
     };
     [...new Set(kinds)].forEach(k => (own[k] || own.letter)());
