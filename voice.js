@@ -92,6 +92,7 @@
     busy = true; tell('Allow the microphone if your phone asks.');
     const me = { quiet: 0 };
     try {
+      if (navigator.audioSession && navigator.audioSession.type === 'playback') navigator.audioSession.type = 'auto'; // the microphone needs the ordinary kind
       const Ctx = window.AudioContext || window.webkitAudioContext;
       me.ctx = new Ctx(); me.ctx.resume(); // must happen during the tap
       me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -153,7 +154,7 @@
 
   const can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.WebAssembly && window.indexedDB);
   IGC.rollsIn = rollsIn; IGC.passesIn = passesIn;
-  IGC.voice = !can ? null : { stop, panel: ({ h, redraw, heard, pass, passed, over }) => {
+  IGC.voice = !can ? null : { get on() { return !!(on || busy); }, stop, panel: ({ h, redraw, heard, pass, passed, over }) => {
     cb = { redraw, heard, pass, passed };
     if (over && !on) return null;
     return h('div.voice', {}, h('button', { id: 'listen', 'aria-pressed': String(!!on), disabled: busy, onclick: () => { if (on) { stop(); redraw(); } else start(); } }, on ? 'Stop listening' : busy ? 'Starting…' : pass ? 'Listen for “rolled eight” and “I pass”' : 'Listen for “rolled eight”'),

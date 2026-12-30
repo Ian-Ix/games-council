@@ -164,15 +164,24 @@
     [[0, 72, 1], [1, 76, .5], [1.5, 79, .5], [2, 84, 1.4], [3.5, 81, .5], [4, 81, .75], [4.75, 77, .25], [5, 81, 1], [6, 84, .5], [6.5, 83, .5], [7, 79, 1], [8, 76, .5], [8.5, 81, .5], [9, 84, 1], [10, 83, .5], [10.5, 86, .5], [11, 83, 1], [12, 84, 2.8]].forEach(([b, n, len]) => brass(beat(b), n, len * BEAT / 1000 * .94, .15));
     [[0, 36], [1, 43], [2, 36], [3, 38], [4, 41], [5, 36], [6, 41], [7, 43], [8, 45], [9, 40], [10, 43], [11, 43], [12, 36]].forEach(([b, n]) => tone(beat(b), hz(n + 12), b === 12 ? 1.3 : .4, .42, 'triangle'));
     for (let b = 0; b < 12; b++) { b % 2 ? snare(beat(b), .32) : kick(beat(b)); hiss(beat(b + .5), .05, .1, 7000); } kick(beat(12)); [0, 8, 12].forEach(b => crash(beat(b), b === 12 ? 2.4 : 1.5));
-    // each picture's own noises
+    // each picture's own noises, on the beat of its move. S holds the effects of music.js
+    const S = IGC.music ? IGC.music.sounds(ctx, out, .85) : null, each = (list, f) => S && list.forEach((ms, i) => f(T(ms), i));
+    if (S) { // for everyone: two confetti cannons, a crowd and applause
+      [HIT, beat(8)].forEach(ms => { S.pop(T(ms), .5, 260); S.pop(T(ms + 45), .4, 330); S.whoosh(T(ms), .55, .2); });
+      S.whoosh(T(HIT - 420), .4, .22); S.cheer(T(HIT + 80), .3); S.claps(T(HIT + 260), .2, 3.2); S.cheer(T(beat(8) + 60), .22); S.claps(T(beat(7)), .16, 3); S.cheer(T(beat(12)), .32, 2.5); S.claps(T(beat(12) - 100), .3, 3.3); S.spark(T(beat(1)), .06, 6); S.spark(T(beat(12.5)), .07, 9);
+    }
     const own = {
-      gorilla: () => { [750, 950, 1130, 1290, 1430, 1550, ...beats(3, 12, .5)].forEach(ms => { tone(ms, 120, .16, .5, 'sine', 62); hiss(ms, .05, .16, 500, 'bandpass'); }); [HIT, beat(8)].forEach(ms => { [1, 1.5, 2.02].forEach(k => tone(ms, 92 * k, 1.05, .12, 'sawtooth', 58 * k, .12)); hiss(ms, 1, .3, 420, 'bandpass', 1.2, 240); }); },
-      shihtzu: () => [200, 560, 900, HIT + 60, HIT + 260, beat(3.5), beat(7.5), beat(8), beat(11.5)].forEach((ms, i) => { tone(ms, 470 + i % 2 * 60, .1, .26, 'sawtooth', 820, .01); tone(ms + 60, 820, .12, .2, 'triangle', 360); }),
-      meatball: () => { hiss(250, 1.15, .34, 130, 'bandpass', 1.4, 320); tone(1330, 210, .22, .3, 'sine', 620); tone(HIT, 170, .3, .6, 'sine', 50); hiss(HIT, .3, .5, 900, 'lowpass'); [4, 8, 12].forEach(b => tone(beat(b), 230, .3, .2, 'sine', 520)); },
-      drink: () => { for (let i = 0; i < 9; i++) hiss(700 + i * 108, .07, .24, 1700 + i % 2 * 900, 'bandpass', 2); tone(HIT, 300, .1, .6, 'sine', 90); hiss(HIT, 3.8, .15, 3200, 'bandpass', .6, 6400); for (let i = 0; i < 16; i++) tone(HIT + 300 + i * 290, 620 + mix(i) * 900, .06, .07, 'sine', 1500 + mix(i + 9) * 700); },
-      conure: () => { for (let i = 0; i < 9; i++) hiss(260 + i * 145, .09, .2, 700, 'bandpass', .9, 300); [HIT + 40, HIT + 190, HIT + 340, beat(4), beat(4.4), beat(7.5), beat(10), beat(10.4)].forEach((ms, i) => tone(ms, 2200 + i % 3 * 260, .13, .12, 'square', 3300 - i % 2 * 1500)); },
-      foot: () => { [550, HIT, beat(4.8), beat(8.8)].forEach(ms => { tone(ms, 105, .42, .95, 'sine', 34); hiss(ms, .22, .4, 260, 'lowpass'); }); [1000, beat(3), beat(9)].forEach(ms => tone(ms, 420, .5, .09, 'sine', 1250)); [[1, 2], [5, 3]].forEach(([n, len]) => { for (let k = 0; k < len * 5; k++) tone(beat(n) + 120 + k * 80, hz(79 + [0, 2, 4, 7, 9][k % 5]), .07, .11, 'triangle'); }); },
-      letter: () => [0, 1, 2, 3, 4].forEach(i => tone(1250 + i * 90, hz(84 + [0, 4, 7, 12, 16][i]), .5, .09, 'sine'))
+      gorilla: () => { [750, 950, 1130, 1290, 1430, 1550, ...beats(3, 12, .5)].forEach(ms => { tone(ms, 120, .16, .5, 'sine', 62); hiss(ms, .05, .16, 500, 'bandpass'); }); each([480, 640], (t, i) => S.thud(t, .7 - i * .25)); each([HIT, beat(8)], (t, i) => S.roar(t, i ? 1.5 : 1.25, .62)); each([beat(12)], t => S.thud(t, .8)); },
+      shihtzu: () => { // paws across the floor, barks, a jingling collar, and a spring in every jump
+        for (let i = 0; i < 12; i++) hiss(170 + i * 66, .035, i % 2 ? .3 : .2, 650, 'lowpass', 1.5); each([170], t => S.whoosh(t, .75, .3)); each([330, 620, HIT + 60, HIT + 250, beat(3.55), beat(7.55), beat(7.95), beat(11.55), beat(12.4)], (t, i) => S.bark(t, .55, 520 + i % 3 * 70));
+        each(beats(0, 13), (t, i) => { S.sleigh(t, .05); if (i % 4 === 3) { S.boing(t, .3, 210); S.whoosh(t, .4, .14); } }); each([1000], t => S.boing(t, .26, 160)); },
+      meatball: () => { hiss(250, 1.15, .34, 130, 'bandpass', 1.4, 320); tone(1330, 210, .22, .3, 'sine', 620); tone(HIT, 170, .3, .6, 'sine', 50); each([1330], t => S.boing(t, .26, 150)); each([HIT], t => S.splat(t, .5)); each([330, 430, 560, 610, 730, 860].map(d => HIT + d), (t, i) => S.plop(t, .16, 380 + i * 70)); each([4, 8, 12].map(beat), t => S.boing(t, .3, 140)); each([5, 9, 13].map(beat), t => S.splat(t, .3)); each([2, 3, 5, 6, 7, 9, 10, 11].map(b => beat(b + .9)), t => S.splat(t, .13)); each([beat(10.3)], t => { S.whoosh(t, .5, .16); S.plop(t + .5, .3, 300); }); },
+      drink: () => { each(Array.from({ length: 17 }, (_, i) => 700 + i * 58), (t, i) => { S.tick(t, .16 + i * .012, i % 2 === 0); S.bell(t, 88 + i * 5 % 9, .02, .12, .1); }); each([500], t => S.thud(t, .4)); each([HIT], t => { S.pop(t, .9, 520); S.thud(t, .5); }); each(Array.from({ length: 11 }, (_, i) => HIT + 260 + i * 455), (t, i) => { S.tick(t, .14, i % 2 === 1); S.plop(t + .11, .12, 420 + i * 53 % 300); }); for (let i = 0; i < 9; i++) hiss(700 + i * 108, .07, .24, 1700 + i % 2 * 900, 'bandpass', 2); tone(HIT, 300, .1, .6, 'sine', 90); hiss(HIT, 3.8, .15, 3200, 'bandpass', .6, 6400); for (let i = 0; i < 16; i++) tone(HIT + 300 + i * 290, 620 + mix(i) * 900, .06, .07, 'sine', 1500 + mix(i + 9) * 700); },
+      conure: () => { // wings, a landing on wood, and a good deal of chatter
+        each([...Array.from({ length: 10 }, (_, i) => 250 + i * 145), ...[0, 1, 2].flatMap(i => [beat(4) + i * 145, beat(10) + i * 145]), HIT, HIT + 220, beat(8), beat(8) + 220], t => S.flap(t, .34)); each([HIT], t => { S.tone(t, 260, .08, .6, 'triangle', 150, .002); S.hiss(t, .03, .4, 1200, 'bandpass', 2); }); each([4, 10].map(beat), t => S.whoosh(t, .4, .2));
+        each([420, 900, HIT + 40, HIT + 200, HIT + 350, beat(2.5), beat(4), beat(4.4), beat(6.5), beat(7.5), beat(7.8), beat(10), beat(10.4), beat(12), beat(12.5)], (t, i) => S.squawk(t, .42, 1900 + i * 7 % 5 * 170, .11 + i % 3 * .05)); each(beats(1, 13, .5), (t, i) => S.tick(t, .05, i % 2 === 0)); },
+      foot: () => { each([550, HIT, beat(4.8), beat(8.8), beat(12.8)], t => S.thud(t, .75)); each([beat(5), beat(11)], t => { S.pop(t, .4, 300); S.tick(t, .2, false); }); each([beat(3), beat(9)], t => S.whoosh(t, .45, .2)); each([beat(1), beat(5)], t => S.boing(t, .2, 130)); [550, HIT, beat(4.8), beat(8.8)].forEach(ms => { tone(ms, 105, .42, .95, 'sine', 34); hiss(ms, .22, .4, 260, 'lowpass'); }); [1000, beat(3), beat(9)].forEach(ms => tone(ms, 420, .5, .09, 'sine', 1250)); [[1, 2], [5, 3]].forEach(([n, len]) => { for (let k = 0; k < len * 5; k++) tone(beat(n) + 120 + k * 80, hz(79 + [0, 2, 4, 7, 9][k % 5]), .07, .11, 'triangle'); }); },
+      letter: () => { [0, 1, 2, 3, 4].forEach(i => tone(1250 + i * 90, hz(84 + [0, 4, 7, 12, 16][i]), .5, .09, 'sine')); each([260, 560, 860, 1160, ...[3, 7, 11].map(b => beat(b + 1))], t => S.bell(t, 98, .07, .35)); each([4, 8, 12].map(beat), t => S.whoosh(t, .35, .18)); each([HIT - 20], t => S.spark(t, .09, 9)); }
     };
     [...new Set(kinds)].forEach(k => (own[k] || own.letter)());
   };
@@ -211,10 +220,12 @@
     const tick = () => { paper.draw(performance.now() - born); frame = requestAnimationFrame(tick); }; if (still) paper.draw(3000); else frame = requestAnimationFrame(tick);
     if (!quiet) try { ctx = ready || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume().catch(() => {}); out = mixer(ctx); if (!sound) out.gain.value = 0; play(ctx, out, kinds, ctx.currentTime + .04); } catch (e) { /* no sound here */ }
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; addEventListener('keydown', key, true);
+    if (!quiet && IGC.music) IGC.music.aloud(true);
     const timer = setTimeout(() => close(), CLOSE);
     const close = now => {
       if (over) return; over = true; open = null; clearTimeout(timer); removeEventListener('keydown', key, true); removeEventListener('resize', fit);
       if (ctx) { try { out.gain.setTargetAtTime(0, ctx.currentTime, .08); } catch (e) { /* quiet already */ } setTimeout(() => { out.disconnect(); if (!ready) ctx.close().catch(() => {}); }, 500); }
+      if (!quiet && IGC.music) IGC.music.aloud(false);
       let ended = false; const end = () => { if (ended) return; ended = true; cancelAnimationFrame(frame); moves.forEach(m => m.cancel()); box.remove(); if (then && now !== 'stop') then(); }; if (now || still) return end();
       box.style.pointerEvents = 'none'; box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).onfinish = end; setTimeout(end, 400);
     };

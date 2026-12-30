@@ -527,7 +527,7 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { seen = Date.now(); store.sync(); } });
     addEventListener('online', () => store.sync());
 
-    draw(); drawNote(); store.sync();
+    draw(); drawNote(); store.sync(); if (IGC.music) setTimeout(IGC.music.warm, 3500); // so that the first cheer comes at once
     return { go, draw, say, get view() { return view; }, set view(v) { view = v; draw(); }, get draft() { return draft; }, set draft(d) { draft = d; } };
   };
 }
