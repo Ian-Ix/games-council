@@ -173,6 +173,7 @@ IGC.rideView = ({ h, store, state, view, draw, say, icon, pawn, paint, name, nam
     if (q.ride === 'route') {
       const p = m.pairs.find(x => x.id === q.pair), last = p.tracks.length - 1;
       return dialog(between(m, p.a, p.b), h('p.soft', {}, `${trains(p.n)}, ${m.points[p.n]} ${m.points[p.n] === 1 ? 'point' : 'points'}.${last ? ' There are two tracks here.' : ''}`),
+        more.ride && more.ride.look && more.ride.look(q.game, p.id, h),
         p.tracks.map((id, k) => [last > 0 && h('h3', {}, `${k ? 'Second' : 'First'} track${m.tracks[id].color === 'gray' ? '' : ', ' + m.tracks[id].color}`),
           h('div.chips', {}, g.sides.map((x, i) => h('button.chip', { id: `own-${k}-${i}`, 'aria-pressed': String(r.own[id] === i), onclick: () => { if (!last) close(true); give(q.game, r, g, id, r.own[id] === i ? null : i); } }, x.p.map(y => [pawn(y, g), icon(y, g)]), who(g, i))),
             h('button.chip', { id: `own-${k}-none`, 'aria-pressed': String(r.own[id] == null), onclick: () => { if (!last) close(true); if (r.own[id] != null || r.check.includes(p.id)) give(q.game, r, g, id, null); else draw(); } }, 'Nobody'))]),
