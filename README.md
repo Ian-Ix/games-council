@@ -36,4 +36,5 @@ its number, so two phones passing at once count as one.
 
 Voice rolls ("rolled eight" or "rolled an eight") are recognized on the phone, and no sound leaves it. After each one,
 nothing else is counted for 15 seconds.
-See `voice/NOTICE.txt` for the parts by others.
+See `voice/NOTICE.txt` for the parts by others. The dog's barks in `bark.js` are public domain recordings, with their
+source at the top of that file.

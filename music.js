@@ -1,5 +1,5 @@
-/* Music and sound effects, all made by the page itself: the instruments, the effects, and a tune of our own for each season.
-   Nothing is downloaded. Used by the winner's moment (party.js) and the season finale (finale.js). */
+/* Music and sound effects, made by the page itself: the instruments, the effects, and a tune of our own for each season.
+   Only the dog is a recording (bark.js). Used by the winner's moment (party.js) and the season finale (finale.js). */
 'use strict';
 {
   const hz = n => 440 * 2 ** ((n - 69) / 12), SR = 22050;
@@ -37,11 +37,12 @@
           d[i] += (y1 + y2 * .55) * g * Math.min(1, t * 14) * (1 - u) ** .7;
         }
       } level(d, .8); }));
+    once('barks', () => (IGC.BARKS || []).map(t => { const u = Uint8Array.from(atob(t), c => c.charCodeAt(0)), v = new DataView(u.buffer); return make(ctx, u.length / 2 / 16000, false, d => { for (let i = 0; i < d.length; i++) d[i] = v.getInt16(2 * i, true) / 32768; }, 16000); }));
     k.pluck = (n, bright) => k.string[n + '/' + bright] = k.string[n + '/' + bright] || make(ctx, 1.4, false, d => { const p = SR / hz(n) + .5, N = Math.floor(p), f = p - N; let soft = 0; for (let i = 0; i < N + 2; i++) { soft += (rnd() * 2 - 1 - soft) * (bright ? .8 : .35); d[i] = soft; } for (let i = N + 2; i < d.length; i++) d[i] = .4985 * ((1 - f) * d[i - N] + f * d[i - N - 1] + (1 - f) * d[i - N + 1] + f * d[i - N]); level(d, .8); });
     return k;
   };
   /* Clapping and cheering take a moment to work out. Done ahead of time, a tap is answered at once. */
-  const warm = () => { try { const k = kit(null); setTimeout(() => k.claps, 0); setTimeout(() => k.crowd, 400); } catch (e) { /* then at the tap */ } };
+  const warm = () => { try { const k = kit(null); setTimeout(() => { k.barks; k.claps; }, 0); setTimeout(() => k.crowd, 400); } catch (e) { /* then at the tap */ } };
 
   /* ---- The instruments and effects. Times are the context's own, in seconds. ---- */
   const sounds = (ctx, to, loud = 1) => {
@@ -67,7 +68,8 @@
     const swell = (at, secs, l = .22) => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = K.noise; s.loop = true; f.type = 'highpass'; f.frequency.value = 4200; g.gain.setValueAtTime(.0008, at); g.gain.exponentialRampToValueAtTime(l, at + secs); g.gain.linearRampToValueAtTime(0, at + secs + .03); s.connect(f); f.connect(g); send(g, .2); s.start(at); s.stop(at + secs + .05); };
     const boing = (at, l = .3, f = 190) => { const v = env(at, l, .005, .42, .1), o = osc(at, .42, f, 'triangle', f * 2.1, v), w = ctx.createOscillator(), g = ctx.createGain(); w.frequency.value = 17; g.gain.setValueAtTime(f * .35, at); g.gain.linearRampToValueAtTime(8, at + .4); w.connect(g); g.connect(o.frequency); w.start(at); w.stop(at + .45); };
     const pop = (at, l = .4, f = 420) => { tone(at, f, .07, l, 'sine', f * .3, .001); hiss(at, .025, l * .5, 1400, 'bandpass', .8); }, plop = (at, l = .25, f = 500) => tone(at, f, .11, l, 'sine', f * 2.4, .004, .1), splat = (at, l = .5) => { hiss(at, .3, l, 1500, 'lowpass', 2.5, 240); hiss(at + .03, .2, l * .5, 700, 'bandpass', 3, 1900); tone(at, 150, .2, l * .8, 'sine', 48); };
-    const bark = (at, l = .4, f = 520) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 2.2; b.frequency.setValueAtTime(700, at); b.frequency.linearRampToValueAtTime(1900, at + .05); b.frequency.linearRampToValueAtTime(800, at + .15); b.connect(env(at, l * 1.8, .008, .17, .2)); const o = osc(at, .16, f * .7, 'sawtooth', 0, b); o.frequency.linearRampToValueAtTime(f * 1.35, at + .045); o.frequency.linearRampToValueAtTime(f * .6, at + .16); hiss(at, .1, l * .22, 1500, 'bandpass', 1); };
+    /* A real dog (bark.js), played higher so that it is a small one. The two takes alternate, and none is pitched quite like the last. */
+    let barks = 0; const bark = (at, l = .4, f = 590) => { const n = barks++ % 2, b = kit(ctx).barks[n]; if (!b) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = [1.4, 1.12][n] * (f / 590) ** .6; g.gain.value = l * 1.7; s.connect(g); g.connect(out); s.start(Math.max(0, at)); };
     const roar = (at, secs = 1.1, l = .4) => { const f = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), v = env(at, l, .1, secs, .4); [[f, 520], [f2, 1050]].forEach(([b, w]) => { b.type = 'bandpass'; b.Q.value = 2.4; b.frequency.setValueAtTime(w * .7, at); b.frequency.linearRampToValueAtTime(w * 1.25, at + secs * .3); b.frequency.linearRampToValueAtTime(w * .6, at + secs); b.connect(v); }); [78, 79.5, 117].forEach(n => { const o = osc(at, secs, n, 'sawtooth', n * .62, f); o.connect(f2); const w = ctx.createOscillator(), g = ctx.createGain(); w.type = 'square'; w.frequency.value = 27; g.gain.value = 11; w.connect(g); g.connect(o.frequency); w.start(at); w.stop(at + secs); }); hiss(at, secs, l * .5, 480, 'bandpass', 1.2, 260, .08, .2); };
     const squawk = (at, l = .22, f = 2100, secs = .16) => { const v = env(at, l, .006, secs, .25), b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f * 1.3; b.Q.value = 1.4; b.connect(v); const o = osc(at, secs, f, 'sawtooth', 0, b), w = ctx.createOscillator(), g = ctx.createGain(); o.frequency.linearRampToValueAtTime(f * 1.35, at + secs * .3); o.frequency.linearRampToValueAtTime(f * .72, at + secs); w.frequency.value = 95; g.gain.value = f * .16; w.connect(g); g.connect(o.frequency); w.start(at); w.stop(at + secs); };
     const flap = (at, l = .2) => { hiss(at, .085, l, 900, 'bandpass', 1, 320, .02); }, dice = (at, l = .35) => { for (let i = 0, t = 0; i < 11; i++) { hiss(at + t, .022, l * (1 - i * .06), 1500 + rnd() * 1700, 'bandpass', 3.5, 0, .001, .15); tone(at + t, 700 + rnd() * 700, .03, l * .35, 'triangle', 400); t += .045 + i * .008 + rnd() * .03; } }, tick = (at, l = .2, high = true) => { hiss(at, .012, l, high ? 3600 : 2300, 'bandpass', 5, 0, .001, .1); tone(at, high ? 1700 : 1150, .025, l * .35, 'sine', 700, .001); };
