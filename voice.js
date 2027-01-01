@@ -10,19 +10,28 @@
   const PHRASES = [...Object.keys(NUM).flatMap(w => ['rolled ' + w, an(w)]), ...'one great double die'.split(' ').map(an),
     ...'roll rolls rolling old hold told sold cold gold fold road roads rode row role control controlled whole trade'.split(' '),
     'roll the dice', 'roll the', 'rolled the', 'rolled anything', 'rolled a', 'rolled an', 'rolled a [unk]', 'rolled an [unk]', 'roll again', '[unk]'];
-  const SURE = 0.6, SURER = 0.8; // how certain each word must be, 0 to 1, and a number after "a" or "an"
+  /* Where both dice count: "rolled a three and a four" too. */
+  const DICE = Object.entries({ one: 1, ...NUM }).filter(([, n]) => n < 7).map(([w]) => w);
+  const PAIRS = [...PHRASES, ...DICE.flatMap(a => DICE.flatMap(b => [`rolled a ${a} and a ${b}`, `rolled ${a} and ${b}`, `rolled a ${a} and ${b}`]))];
+  const SURE = 0.6, SURER = 0.8, SUREST = 0.9; // how certain each word must be, 0 to 1, a number after "a" or "an", and both dice
   const COOL = 15000; // after a roll counts, nothing else is counted for this long
 
-  /* The numbers in one recognized sentence, e.g. "[unk] rolled eight" -> [8] */
-  const rollsAt = r => {
-    const w = r && r.result || [], out = [];
+  /* The numbers in one recognized sentence, e.g. "[unk] rolled eight" -> [8]. With `both`, "rolled a three and a four" is a
+     seven made of 3 and 4. Another number right after the first one that isn't clearly the second die means the
+     sentence wasn't understood, so nothing counts. */
+  const rollsAt = (r, both) => {
+    const w = r && r.result || [], out = [], near = k => w[k] && w[k].start - w[k - 1].end < 0.8, is = (k, re) => near(k) && re.test(w[k].word), num = k => !near(k) ? 0 : both && w[k].word === 'one' ? 1 : NUM[w[k].word] || 0;
     w.forEach((x, i) => {
       if (x.word !== 'rolled' || x.conf < SURE) return;
-      const near = (p, q) => q && q.start - p.end < 0.8, a = near(x, w[i + 1]) && /^an?$/.test(w[i + 1].word), before = a ? w[i + 1] : x, n = a ? w[i + 2] : w[i + 1];
-      if (near(before, n) && NUM[n.word] && n.conf >= (a ? SURER : SURE)) out.push({ v: NUM[n.word], at: x.start });
+      const a = is(i + 1, /^an?$/), k = a ? i + 2 : i + 1, v = num(k); if (!v) return;
+      if (both) {
+        let m = k + 1; const and = is(m, /^and$/); if (and) m++; if (is(m, /^an?$/)) m++; const o = num(m);
+        if (o) { if (and && v < 7 && o < 7 && w[k].conf >= SUREST && w[m].conf >= SUREST) out.push({ v: v + o, d: [v, o], at: x.start }); return; }
+      }
+      if (v > 1 && w[k].conf >= (a ? SURER : SURE)) out.push({ v, at: x.start });
     });
     return out;
-  }, rollsIn = r => rollsAt(r).map(x => x.v);
+  }, rollsIn = (r, both) => rollsAt(r, both).map(x => x.d || x.v);
 
   /* "I pass", and the talk around a table that sounds like it. */
   const PASS = [...PHRASES, 'i pass', ...'should can if do did when'.split(' ').map(w => w + ' i pass'), ...'okay alright and done it'.split(' ').map(w => w + ' i pass'),
@@ -99,10 +108,10 @@
       tell('Getting the listener ready. The first time takes a 29 MB download.');
       const m = await load();
       if (!busy) throw { name: 'Stopped' };
-      me.rec = new m.KaldiRecognizer(me.ctx.sampleRate, JSON.stringify(PHRASES)); me.rec.setWords(true);
-      const rolled = v => {
+      me.rec = new m.KaldiRecognizer(me.ctx.sampleRate, JSON.stringify(cb.pair ? PAIRS : PHRASES)); me.rec.setWords(true); const both = !!cb.pair;
+      const rolled = (v, d) => {
         const now = Date.now(); if (now - last < COOL && !(v !== lastRoll && fresh())) return; // still talking about the same roll
-        last = now; lastRoll = v; count(); status = `Heard ${v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v); say(me, v);
+        last = now; lastRoll = v; count(); status = `Heard ${d ? `${d[0]} and ${d[1]}, so ${v}` : v}. If that’s wrong, tap Undo or the roll below.`; if (cb.heard) cb.heard(v, d); say(me, v);
       };
       const handed = async () => {
         const x = cb.pass && await cb.pass(); if (!x || on !== me) return;
@@ -112,7 +121,7 @@
       const heard = []; let soon;
       const next = async () => { while (heard.length && on === me) { heard.sort((a, b) => a.at - b.at); try { await heard.shift().go(); } catch (e) { /* the next one */ } } soon = 0; };
       const queue = (at, go) => { heard.push({ at, go }); if (!me.pass) return void next(); if (!soon) soon = setTimeout(next, 250); };
-      me.rec.on('result', x => rollsAt(x.result).forEach(({ v, at }) => queue(at, () => rolled(v))));
+      me.rec.on('result', x => rollsAt(x.result, both).forEach(({ v, d, at }) => queue(at, () => rolled(v, d))));
       me.fed = 0;
       const passer = () => { // listens for "I pass" only while the game has a player order
         if (!cb.pass === !me.pass) return;
@@ -136,7 +145,7 @@
       src.connect(me.node); me.node.connect(mute);
       me.stream.getAudioTracks()[0].onended = () => { if (on === me) { stop(); tell('Listening stopped. Tap to start again.'); } };
       on = me; busy = false; awake(); if (answer === 'words') words(me);
-      tell(`Listening for “rolled” and a number${cb.pass ? ', or “I pass”' : ''}. Keep this screen on.`);
+      tell(`Listening for “rolled” and ${both ? 'both dice, or just the total' : 'a number'}${cb.pass ? ', or “I pass”' : ''}. Keep this screen on.`);
     } catch (e) {
       busy = false; close(me);
       const n = e && e.name;
@@ -154,10 +163,11 @@
 
   const can = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.WebAssembly && window.indexedDB);
   IGC.rollsIn = rollsIn; IGC.passesIn = passesIn;
-  IGC.voice = !can ? null : { get on() { return !!(on || busy); }, stop, panel: ({ h, redraw, heard, pass, passed, over }) => {
-    cb = { redraw, heard, pass, passed };
+  IGC.voice = !can ? null : { get on() { return !!(on || busy); }, stop, panel: ({ h, redraw, heard, pass, passed, over, pair }) => {
+    cb = { redraw, heard, pass, passed, pair }; const ask = `Listen for “${pair ? 'rolled a three and a four' : 'rolled eight'}”`;
     if (over && !on) return null;
-    return h('div.voice', {}, h('button', { id: 'listen', 'aria-pressed': String(!!on), disabled: busy, onclick: () => { if (on) { stop(); redraw(); } else start(); } }, on ? 'Stop listening' : busy ? 'Starting…' : pass ? 'Listen for “rolled eight” and “I pass”' : 'Listen for “rolled eight”'),
+    return h('div.voice', {}, h('button', { id: 'listen', 'aria-pressed': String(!!on), disabled: busy, onclick: () => { if (on) { stop(); redraw(); } else start(); } }, on ? 'Stop listening' : busy ? 'Starting…' : pass ? `${ask} and “I pass”` : ask),
+      pair && !on && !busy && h('p.soft', {}, '“Rolled seven” works too. Then tap which dice made it.'),
       status && h('p', { role: 'status' }, status), on && left() > 0 && h('p.soft', { id: 'cooldown' }, wait()),
       h('div.answer', { role: 'group', 'aria-label': 'Sound when a roll is logged' }, h('span', {}, 'When it logs a roll'), ...[['ding', 'Ding'], ['words', '“Seven logged”']].map(([a, label]) =>
         h('button', { id: 'answer-' + a, 'aria-pressed': String(answer === a), onclick: () => { choose(a); redraw(); } }, label))));

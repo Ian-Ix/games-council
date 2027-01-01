@@ -71,10 +71,11 @@
       store.put('game', id, g, `${g.gone ? 'Deleted: ' : ''}${type(g).name}, ${played(g)}: ${g.end ? w.length ? w.join(' and ') + ' won' : 'finished' : 'still playing'}` +
         (g.sides.some(s => typeof s.score === 'number') ? ` (${g.sides.map(s => names(s.p) + ' ' + (s.score ?? '?')).join(', ')})` : ''));
     };
-    const saveRoll = (id, r) => store.put('roll', id, r, `${r.gone ? 'Deleted roll: ' : ''}${st.game[r.g] ? type(st.game[r.g]).name + ', ' + played(st.game[r.g]) + ': ' : ''}${r.v}`);
-    const addRoll = (g, v, how, t) => {
+    const both = r => IGC.pair && IGC.pair.dice(r), pair = IGC.pair && IGC.pair.view(h); // the two dice of a roll, where they're known (pair.js)
+    const saveRoll = (id, r) => store.put('roll', id, r, `${r.gone ? 'Deleted roll: ' : ''}${st.game[r.g] ? type(st.game[r.g]).name + ', ' + played(st.game[r.g]) + ': ' : ''}${r.v}${both(r) ? ` (${IGC.pair.said(both(r))})` : ''}`);
+    const addRoll = (g, v, how, t, d) => {
       const by = how !== 'late' && turns && st.type[st.game[g].type]?.dice && turns.upNext(g); // set when someone other than the next player rolls
-      const id = IGC.uid('r'); saveRoll(id, { g, v, t: t || Date.now(), how, ...(by && { by }) });
+      const id = IGC.uid('r'); saveRoll(id, { g, v, t: t || Date.now(), how, ...(d && { d }), ...(by && { by }) });
       return id;
     };
 
@@ -352,6 +353,14 @@
       const tap = v => { const r = addRoll(id, v, 'tap'); view.last = r; if (navigator.vibrate) navigator.vibrate(15); };
       const by = turns && turns.owners(id), handed = !g.end && turns && turns.passed(id), whose = r => by && by[r.id];
       const last = rolls[rolls.length - 1], all = view.all || rolls.length <= 24;
+      /* Two taps, one for each die. The first one waits for the second, unless another roll comes in between. */
+      const two = pair && type(g).pair, at = last ? last.id : '', half = view.half && view.half.at === at ? view.half.d : [null, null], calm = () => Date.now() - (view.tapped || 0) < 450; // the same finger coming down twice
+      const die = (i, n) => {
+        if (calm()) return; const d = half.slice(); d[i] = d[i] === n ? null : n;
+        if (d.every(Boolean)) { view.half = null; view.tapped = Date.now(); view.last = addRoll(id, d[0] + d[1], 'tap', 0, d); } else { view.half = { at, d }; draw(); }
+        if (navigator.vibrate) navigator.vibrate(15);
+      };
+      const undo = () => h('button.undo', { id: 'undo', disabled: !last && !handed, onclick: () => { if (handed && turns.unhand(id)) return; if (last) saveRoll(last.id, { ...strip(last), gone: true }); } }, handed ? 'Undo pass' : last ? `Undo ${both(last) ? both(last).join(' + ') : last.v}` : 'Undo');
       return h('section.band.dice', {},
         h('div.odd', {},
           h('p.verdict', { 'aria-live': 'polite' }, d.word),
@@ -360,36 +369,46 @@
               : `Stranger than ${IGC.num(Math.floor(d.percent * 10) / 10)}% of fair games with ${d.n} rolls.`),
           h('div.meter', { role: 'img', 'aria-label': d.percent == null ? 'No verdict yet' : `${Math.round(d.percent)} out of 100` }, h('i', { style: `left:${d.percent || 0}%`, hidden: d.percent == null })),
           d.percent != null && d.hot && Math.abs(d.hot.z) > 1 && h('p', {}, `${d.hot.sum} is ${d.hot.z > 0 ? 'running hot' : 'running cold'}: ${d.hot.count} rolled, about ${IGC.num(Math.round(d.hot.expected * 10) / 10)} expected.`)),
-        h('div.chart', { role: 'img', 'aria-label': IGC.SUMS.map((s, i) => `${s}: ${d.counts[i]} rolled, ${d.expected[i].toFixed(1)} expected`).join('. ') },
+        two && h('h3', {}, 'Both dice'),
+        h('div.chart', { class: two ? 'chart low' : 'chart', role: 'img', 'aria-label': IGC.SUMS.map((s, i) => `${s}: ${d.counts[i]} rolled, ${d.expected[i].toFixed(1)} expected`).join('. ') },
           IGC.SUMS.map((s, i) => h('div', { class: s === 7 ? 'seven' : null }, h('b', {}, d.counts[i] || ''),
             h('span', {}, h('i', { style: `height:${d.counts[i] / top * 100}%` }), h('u', { style: `bottom:${d.expected[i] / top * 100}%` })), h('small', {}, s)))),
+        two && [h('h3', {}, 'Single dice'), pair.chart(IGC.pair.faces(rolls))],
         h('p.key', {}, h('u', {}), 'What fair dice would give'),
         turns && turns.part(id, g),
-        h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, id: `roll-${v}`, 'aria-label': `Rolled ${v}`, onclick: () => tap(v) }, v)),
-          h('button.undo', { id: 'undo', disabled: !last && !handed, onclick: () => { if (handed && turns.unhand(id)) return; if (last) saveRoll(last.id, { ...strip(last), gone: true }); } }, handed ? 'Undo pass' : last ? `Undo ${last.v}` : 'Undo')),
-        more.voice && more.voice.panel({ id, h, redraw: draw, heard: v => addRoll(id, v, 'voice'), over: !!g.end,
+        two && !view.sum ? [pair.rows(half, die), h('div.under', {}, undo(), h('button.undo', { id: 'just-total', onclick: () => { view.sum = true; view.half = null; draw(); } }, 'Only the total'))]
+          : h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, id: `roll-${v}`, 'aria-label': `Rolled ${v}`, onclick: () => tap(v) }, v)), undo()),
+        two && view.sum && h('button.link.back-two', { id: 'both-dice', onclick: () => { view.sum = false; draw(); } }, 'Tap both dice instead'),
+        two && !view.sum && !g.end && last && !both(last) && h('div.made', {}, h('b', {}, `Which dice made the ${last.v}?`), pair.choices(last.v, d => saveRoll(last.id, { ...strip(last), d }))),
+        more.voice && more.voice.panel({ id, h, redraw: draw, pair: !!two, heard: (v, d) => addRoll(id, v, 'voice', 0, d), over: !!g.end,
           ...(turns && !g.end && IGC.turns.read(st, id, Date.now()).on && { pass: () => turns.hand(id, 'voice'), passed: () => !!turns.passed(id) }) }),
         rolls.length > 0 && [h('h3', {}, 'Every roll, in order'),
           h('p.soft', {}, 'Tap one to change it, delete it, or add one that was missed.'),
           !all && h('button.link', { onclick: () => { view.all = true; draw(); } }, `Show the first ${rolls.length - 24}`),
-          h('div.log', {}, rolls.map((r, i) => (all || i >= rolls.length - 24) && h('button', { class: r.v === 7 ? 'seven' : null, 'aria-label': `Roll ${i + 1}: ${r.v}${whose(r) ? `, ${name(whose(r))}` : ''}`, onclick: () => { sheet = { roll: r.id, mode: 'change' }; draw(); } }, h('small', {}, i + 1, whose(r) && icon(whose(r), g)), r.v)))],
+          h('div.log', {}, rolls.map((r, i) => (all || i >= rolls.length - 24) && h('button', { class: r.v === 7 ? 'seven' : null, 'aria-label': `Roll ${i + 1}: ${r.v}${both(r) ? `, ${IGC.pair.said(both(r))}` : ''}${whose(r) ? `, ${name(whose(r))}` : ''}`, onclick: () => { sheet = { roll: r.id, mode: 'change' }; draw(); } }, h('small', {}, i + 1, whose(r) && icon(whose(r), g)), r.v, two && both(r) && h('small.d', {}, IGC.pair.short(both(r))))))],
         turns && turns.table(id, g));
     };
     const rollSheet = () => {
       const all = IGC.rolls(st, view.id), i = all.findIndex(r => r.id === sheet.roll), r = all[i];
       if (!r) { sheet = null; return null; }
-      const close = () => { sheet = null; draw(); }, add = sheet.mode === 'add';
+      const close = () => { sheet = null; draw(); }, add = sheet.mode === 'add', two = pair && type(st.game[view.id]).pair, had = both(r), d = sheet.d || (!add && had) || [null, null];
+      const put = (v, d) => { // a changed total with no dice forgets the ones it had
+        sheet = null;
+        if (add) { const next = all[i + 1]; addRoll(view.id, v, 'late', IGC.turns ? IGC.turns.missed(st, view.id, r.id, Date.now()) : next ? (r.t + next.t) / 2 : r.t + 1, d); return say(`Added ${v} after roll ${i + 1}.`); }
+        if (v === r.v && (!d || had && IGC.pair.short(had) === IGC.pair.short(IGC.pair.dice({ v, d })))) return draw();
+        const { d: old, ...x } = strip(r); saveRoll(r.id, { ...x, v, ...(d && { d }) }); say(`Roll ${i + 1} is now ${v}${d ? ` (${IGC.pair.said(d)})` : ''}.`, () => saveRoll(r.id, strip(r)));
+      };
       return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Roll ${i + 1}` },
-        h('h2', {}, add ? `Add a roll after number ${i + 1}` : `Roll ${i + 1} was logged as ${r.v}`),
-        h('p.soft', {}, add ? 'Pick what was rolled.' : `${{ voice: 'Heard by voice', late: 'Added later' }[r.how] || 'Tapped'}${past(st.game[view.id]) ? '' : ` at ${clock(r.t)}`}. Pick the right number to change it.`),
-        h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, 'aria-pressed': add ? null : String(v === r.v), onclick: () => {
-          sheet = null;
-          if (add) { const next = all[i + 1]; addRoll(view.id, v, 'late', IGC.turns ? IGC.turns.missed(st, view.id, r.id, Date.now()) : next ? (r.t + next.t) / 2 : r.t + 1); say(`Added ${v} after roll ${i + 1}.`); }
-          else if (v !== r.v) { saveRoll(r.id, { ...strip(r), v }); say(`Roll ${i + 1} is now ${v}.`, () => saveRoll(r.id, strip(r))); } else draw();
-        } }, v))),
+        h('h2', {}, add ? `Add a roll after number ${i + 1}` : `Roll ${i + 1} was logged as ${r.v}${had ? ` (${IGC.pair.said(had)})` : ''}`),
+        h('p.soft', {}, add ? 'Pick what was rolled.' : `${{ voice: 'Heard by voice', late: 'Added later' }[r.how] || 'Tapped'}${past(st.game[view.id]) ? '' : ` at ${clock(r.t)}`}.${two && !sheet.sum ? had ? ' Tap the right dice to change it.' : '' : ' Pick the right number to change it.'}`),
+        two && !sheet.sum && !add && !had && [h('h3', {}, `Which dice made the ${r.v}?`), pair.choices(r.v, d => put(r.v, d)), h('p.soft', {}, 'If the total is wrong, pick both dice.')],
+        two && !sheet.sum ? [pair.rows(d, (k, n) => { const x = d.slice(); x[k] = n; sheet.d = x; if (add && x.every(Boolean)) put(x[0] + x[1], x); else draw(); }, 'fix'),
+          !add && sheet.d && h('button.main', { id: 'save-dice', disabled: !d.every(Boolean), onclick: () => put(d[0] + d[1], d) }, d.every(Boolean) ? `Change it to ${d[0] + d[1]}` : 'Pick the other die too'),
+          h('button.link', { id: 'sheet-total', onclick: () => { sheet.sum = true; draw(); } }, 'I only know the total')]
+          : h('div.pad', {}, IGC.SUMS.map(v => h('button', { class: v === 7 ? 'seven' : null, 'aria-pressed': add ? null : String(v === r.v), onclick: () => put(v) }, v))),
         !add && turns && turns.rollPart(view.id, st.game[view.id], r.id, () => { sheet = null; }),
         h('div.acts', {},
-          !add && h('button', { onclick: () => { sheet.mode = 'add'; draw(); } }, 'Add a missed roll after this'),
+          !add && h('button', { onclick: () => { sheet.mode = 'add'; sheet.d = null; sheet.sum = false; draw(); } }, 'Add a missed roll after this'),
           !add && h('button.danger', { onclick: () => { sheet = null; saveRoll(r.id, { ...strip(r), gone: true }); say(`Roll ${i + 1} was deleted.`, () => saveRoll(r.id, strip(r))); } }, 'Delete this roll'),
           h('button', { id: 'close', onclick: close }, 'Close'))));
     };

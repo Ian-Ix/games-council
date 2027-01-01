@@ -8,7 +8,7 @@ const IGC = {};
   /* ---- Games and what each is worth. Change these in the app, under Rules. ---- */
   IGC.TYPES = {
     catan: { name: 'Catan', points: 5, dice: true, pieces: true },
-    spacebase: { name: 'Space Base', points: 4, dice: true },
+    spacebase: { name: 'Space Base', points: 4, dice: true, pair: true },
     mayi: { name: 'May I', points: 5, low: true, tally: true },
     sequence: { name: 'Sequence', points: 2, teams: true },
     bohnanza: { name: 'Bohnanza', points: 2 },

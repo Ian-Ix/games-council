@@ -15,9 +15,12 @@ IGC.tvView = ({ h, state, name, names, icon, color, type, games, past, cheer, st
 
   const chart = (gid, st) => {
     const rolls = IGC.rolls(st, gid), d = IGC.dice(rolls.map(r => r.v)), top = Math.max(3, ...d.counts, ...d.expected) * 1.06, last = rolls[rolls.length - 1];
+    const f = IGC.pair && type(state().game[gid]).pair && IGC.pair.faces(rolls), lit = f && IGC.pair.dice(last), most = f && Math.max(3, ...f.counts, f.expected) * 1.06; // the single dice, where they're known
     return [h('div.tv-chart', { role: 'img', 'aria-label': S.map((s, i) => `${s}: ${d.counts[i]}`).join('. ') }, S.map((s, i) => h('div', { class: (s === 7 ? 'seven' : '') + (last && last.v === s ? ' last' : '') },
       h('b', {}, d.counts[i] || ''), h('i', { style: `height:${d.counts[i] / top * 100}%` }), h('u', { style: `bottom:${d.expected[i] / top * 100}%` })))),
       h('div.tv-sums', { 'aria-hidden': 'true' }, S.map(s => h('b', { class: last && last.v === s ? 'last' : null }, s))),
+      f && f.rolls > 0 && [h('div.tv-chart.six', { role: 'img', 'aria-label': 'Single dice. ' + f.counts.map((c, i) => `${i + 1}: ${c}`).join('. ') }, f.counts.map((c, i) => h('div', { class: lit && lit.includes(i + 1) ? 'last' : null }, h('b', {}, c || ''), h('i', { style: `height:${c / most * 100}%` }), h('u', { style: `bottom:${f.expected / most * 100}%` })))),
+        h('div.tv-sums.six', { 'aria-hidden': 'true' }, f.counts.map((c, i) => h('b', { class: lit && lit.includes(i + 1) ? 'last' : null }, i + 1)))],
       h('p.tv-key', {}, h('u', {}), 'What fair dice would give', h('span', {}, d.n < 8 ? `${d.n} ${d.n === 1 ? 'roll' : 'rolls'}` : `${d.word}, ${d.n} rolls`))];
   };
   const table = (gid, g, r, t) => { // games without dice: everyone, with their score or their turns
