@@ -147,7 +147,7 @@
 
   /* ---- The fanfare ---- Our own tune: a drum roll, a big chord, a march and a last chord. Each picture adds its own noises. */
   const hz = n => 440 * 2 ** ((n - 69) / 12);
-  const play = (ctx, out, kinds, t0) => {
+  const play = (ctx, out, kinds, t0, alone = false) => { // alone: only the picture's own noises
     const T = ms => t0 + ms / 1000, noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = noise.getChannelData(0); let seed = 9; for (let i = 0; i < nd.length; i++) { seed = Math.imul(seed, 48271) & 0x7fffffff; nd[i] = seed / 0x3fffffff - 1; }
     const env = (at, loud, attack, secs) => { const v = ctx.createGain(); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(loud, at + attack); v.gain.exponentialRampToValueAtTime(.0008, at + secs); v.connect(out); return v; };
     const tone = (ms, f, secs, loud, kind = 'sine', to, attack = .008) => { const at = T(ms), o = ctx.createOscillator(); o.type = kind; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + secs * .9); o.connect(env(at, loud, attack, secs)); o.start(at); o.stop(at + secs + .02); };
@@ -155,6 +155,7 @@
     const brass = (ms, n, secs, loud) => { const at = T(ms), f = ctx.createBiquadFilter(), v = ctx.createGain(); f.type = 'lowpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(500, at); f.frequency.linearRampToValueAtTime(3400, at + .06); f.frequency.exponentialRampToValueAtTime(1300, at + secs); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(loud, at + .025); v.gain.setValueAtTime(loud * .85, at + Math.max(.03, secs - .09)); v.gain.linearRampToValueAtTime(0, at + secs); f.connect(v); v.connect(out);
       [-6, 5].forEach(c => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = c; o.connect(f); o.start(at); o.stop(at + secs + .02); }); };
     const kick = ms => tone(ms, 150, .28, .9, 'sine', 42), snare = (ms, l = .4) => { hiss(ms, .16, l, 1500); tone(ms, 210, .1, l * .5, 'triangle', 140); }, crash = (ms, secs = 1.7, l = .28) => hiss(ms, secs, l, 5200);
+    if (!alone) {
     // the roll, louder and louder
     for (let i = 0, ms = 120; ms < HIT - 20; i++, ms += 62) snare(ms, .05 + .26 * (ms / HIT) ** 2);
     tone(400, 90, 1.3, .16, 'sawtooth', 220, .9);
@@ -164,9 +165,10 @@
     [[0, 72, 1], [1, 76, .5], [1.5, 79, .5], [2, 84, 1.4], [3.5, 81, .5], [4, 81, .75], [4.75, 77, .25], [5, 81, 1], [6, 84, .5], [6.5, 83, .5], [7, 79, 1], [8, 76, .5], [8.5, 81, .5], [9, 84, 1], [10, 83, .5], [10.5, 86, .5], [11, 83, 1], [12, 84, 2.8]].forEach(([b, n, len]) => brass(beat(b), n, len * BEAT / 1000 * .94, .15));
     [[0, 36], [1, 43], [2, 36], [3, 38], [4, 41], [5, 36], [6, 41], [7, 43], [8, 45], [9, 40], [10, 43], [11, 43], [12, 36]].forEach(([b, n]) => tone(beat(b), hz(n + 12), b === 12 ? 1.3 : .4, .42, 'triangle'));
     for (let b = 0; b < 12; b++) { b % 2 ? snare(beat(b), .32) : kick(beat(b)); hiss(beat(b + .5), .05, .1, 7000); } kick(beat(12)); [0, 8, 12].forEach(b => crash(beat(b), b === 12 ? 2.4 : 1.5));
+    }
     // each picture's own noises, on the beat of its move. S holds the effects of music.js
     const S = IGC.music ? IGC.music.sounds(ctx, out, .85) : null, each = (list, f) => S && list.forEach((ms, i) => f(T(ms), i));
-    if (S) { // for everyone: two confetti cannons, a crowd and applause
+    if (S && !alone) { // for everyone: two confetti cannons, a crowd and applause
       [HIT, beat(8)].forEach(ms => { S.pop(T(ms), .5, 260); S.pop(T(ms + 45), .4, 330); S.whoosh(T(ms), .55, .2); });
       S.whoosh(T(HIT - 420), .4, .22); S.cheer(T(HIT + 80), .3); S.claps(T(HIT + 260), .2, 3.2); S.cheer(T(beat(8) + 60), .22); S.claps(T(beat(7)), .16, 3); S.cheer(T(beat(12)), .32, 2.5); S.claps(T(beat(12) - 100), .3, 3.3); S.spark(T(beat(1)), .06, 6); S.spark(T(beat(12.5)), .07, 9);
     }
@@ -190,10 +192,9 @@
   /* ---- On screen ---- */
   let sound = true; try { sound = localStorage.getItem('igc-fanfare') !== 'off'; } catch (e) { /* on */ }
   let open = null;
-  /* who: [{ name, icon, color }], title: 'Ann wins!', game, lines: ['+5 points', …], look: the season's. It must start inside a tap for the sound to play. */
-  const show = ({ who, title, game, lines = [], look = '', quiet = false, sound: ready = null, then = null }) => { // sound: one that a tap has already started
-    if (open) open.close(true);
-    const h = IGC.h, still = matchMedia('(prefers-reduced-motion: reduce)').matches, moves = [], begun = new Set(), kinds = who.map(w => MOVES[w.icon] && IGC.ICONS && IGC.ICONS[w.icon] ? w.icon : 'letter'), C = IGC.COLORS;
+  /* Puts everyone's picture on a stage and starts their moves. `a` starts one movement of anything else along with them. */
+  const perform = (who, still = false) => {
+    const h = IGC.h, moves = [], begun = new Set(), C = IGC.COLORS, kinds = who.map(w => MOVES[w.icon] && IGC.ICONS && IGC.ICONS[w.icon] ? w.icon : 'letter');
     const a = (el, frames, { from, ms, n = 1, ease = 'ease-in-out', o, back = true, hide = false }) => {
       if (!el || still) return; if (o) el.style.transformOrigin = o;
       const m = el.animate(frames, { delay: from, duration: ms, iterations: n, easing: ease, fill: back && !begun.has(el) ? 'backwards' : 'none' }); moves.push(m); begun.add(el); // it waits in its first place, and later moves leave it where it is
@@ -204,6 +205,12 @@
       const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 64 64'); s.setAttribute('aria-hidden', 'true');
       const pale = /^(white|yellow)$/.test(w.color); s.innerHTML = kinds[i] === 'letter' ? letter(([...w.name][0] || '?').toUpperCase(), C[w.color] || C.purple, pale ? '#21122b' : '#fff') : IGC.ICONS[w.icon].art; stage.append(h('div.hero', {}, s)); if (!still) MOVES[kinds[i]](s, a, shake);
     });
+    return { stage, moves, kinds, a };
+  };
+  /* who: [{ name, icon, color }], title: 'Ann wins!', game, lines: ['+5 points', …], look: the season's. It must start inside a tap for the sound to play. */
+  const show = ({ who, title, game, lines = [], look = '', quiet = false, sound: ready = null, then = null }) => { // sound: one that a tap has already started
+    if (open) open.close(true);
+    const h = IGC.h, still = matchMedia('(prefers-reduced-motion: reduce)').matches, C = IGC.COLORS, { stage, moves, kinds, a } = perform(who, still);
     const canvas = h('canvas', { 'aria-hidden': 'true' }), head = h('h1', {}, title), eyebrow = h('p.what', {}, game), tail = h('div.lines', {}, lines.filter(Boolean).map(x => h('p', {}, x)));
     const mute = h('button.mute', { id: 'party-sound', 'aria-pressed': String(sound), onclick: e => { e.stopPropagation(); sound = !sound; try { localStorage.setItem('igc-fanfare', sound ? 'on' : 'off'); } catch (x) { /* this time only */ } mute.textContent = sound ? 'Sound is on' : 'Sound is off'; mute.setAttribute('aria-pressed', String(sound)); if (out) out.gain.value = sound ? .45 : 0; } }, sound ? 'Sound is on' : 'Sound is off');
     const done = h('button.done', { id: 'party-done' }, 'Tap to go on'), glow = C[who[0].color], rays = h('div.rays', {});
@@ -231,5 +238,5 @@
     };
     return open = { close, box, paper, moves };
   };
-  IGC.party = { show, play, mixer, get open() { return !!open; }, stop: () => open && open.close('stop'), loud: on => { sound = on; try { localStorage.setItem('igc-fanfare', on ? 'on' : 'off'); } catch (e) { /* this time only */ } }, MOVES: Object.keys(MOVES), END, CLOSE };
+  IGC.party = { show, perform, play, mixer, get sound() { return sound; }, get open() { return !!open; }, stop: () => open && open.close('stop'), loud: on => { sound = on; try { localStorage.setItem('igc-fanfare', on ? 'on' : 'off'); } catch (e) { /* this time only */ } }, MOVES: Object.keys(MOVES), HIT, BEAT, END, CLOSE };
 }

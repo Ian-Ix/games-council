@@ -285,8 +285,20 @@
       return [h('section.band.top', {}, back('home'),
         h('h1', {}, t.name),
         h('p.soft', {}, `${played(g)}${past(g) ? '' : ', ' + clock(g.t)}. Worth ${pts(t.points)}${t.teams ? ', split between partners' : ''}.`),
-        h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played'), !g.end && !past(g) && tvButton(id)),
+        h('button.link', { id: 'when', onclick: () => { sheet = { when: freshWhen(g.nodate ? 'season' : 'date', g), game: id }; draw(); } }, 'Change when it was played'), firstPart(id, g), !g.end && !past(g) && tvButton(id)),
         t.dice && !(past(g) && !IGC.rolls(st, id).length) && dicePart(id, g), !g.end && timing(id, g, t), t.ride && ride && ride.part(id, g), t.tally && tally && tally.part(id, g), t.pieces && catan && catan.part(id, g), result(id, g, t), !!g.end && timing(id, g, t)];
+    };
+    /* ---------- Who goes first (first.js) ---------- Offered until play begins: a roll, a turn or a hand. */
+    const begun = id => IGC.rolls(st, id).length > 0 || !!IGC.turns && IGC.turns.read(st, id, Date.now()).rolls.length > 0 || !!IGC.tally && ((IGC.tally.read(st, id) || {}).rounds || []).some(r => r.hands.some(x => x.any));
+    const firstPart = (id, g) => {
+      const all = g.sides.flatMap(s => s.p); if (!IGC.first || !IGC.party || g.end || past(g) || all.length < 2 || begun(id)) return null;
+      const r = IGC.turns && IGC.turns.read(st, id, Date.now()), who = all.includes(g.first) ? r && r.on ? r.next : g.first : null;
+      const spin = () => IGC.first.show({ game: type(g).name, who: all.map(p => ({ id: p, name: name(p), icon: st.player[p] && st.player[p].icon, color: color(p, g) })), done: p => {
+        const g = st.game[id]; if (!g || g.end || g.gone) return; const x = { ...g, first: p };
+        store.put('game', id, turns && !begun(id) ? turns.lead(id, x, p) : x, `${type(g).name}, ${played(g)}: ${name(p)} goes first`);
+      } });
+      return who ? h('div.first', {}, icon(who), h('b', {}, `${name(who)} goes first`), h('button.link', { id: 'first', onclick: spin }, 'Spin again'))
+        : h('button.main.first-open', { id: 'first', onclick: spin }, svg('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v6M12 15v6M3 12h6M15 12h6', 'line'), 'Spin to see who goes first');
     };
     const timing = (id, g, t) => !t.dice && turns && turns.timer(id, g, past(g), t);
     const result = (id, raw, t) => {

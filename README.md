@@ -34,6 +34,9 @@ player's roll to the next one's, without pauses. `turns.js` works it out and `tu
 Every other game can have a turn timer with a limit and a button that passes to the next player. Each pass is saved by
 its number, so two phones passing at once count as one.
 
+Every game can spin a roulette wheel for who goes first (`first.js`). The pick is random, with the same chance for everyone,
+and is made before the wheel moves. It is saved with the game as `first`, and a player order then starts with that player.
+
 Voice rolls ("rolled eight" or "rolled an eight") are recognized on the phone, and no sound leaves it. After each one,
 nothing else is counted for 15 seconds.
 See `voice/NOTICE.txt` for the parts by others. The dog's barks in `bark.js` are public domain recordings, with their

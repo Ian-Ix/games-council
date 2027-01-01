@@ -17,6 +17,12 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
     say(!ids.length ? r.timer ? 'The timer is off. The times so far stay.' : 'Turns aren’t tracked any more. The times so far stay.' : !r.timer ? `${name(r.next)} rolls next.` : r.rolls.length ? 'The timer is changed.' : `${name(r.next)} goes first.`, () => { const { orders, ...rest } = state().game[gid]; saveGame(gid, old.length ? { ...rest, orders: old } : rest); });
   };
 
+  /* The roulette picked who starts: the same order round the table, from that player on. Gives the game to save. */
+  const lead = (gid, g, who) => {
+    const r = read(gid), i = r.order.indexOf(who); if (!r.on || r.rolls.length || i < 0) return g;
+    view().up = null; return { ...g, orders: [{ t: 0, ids: [...r.order.slice(i), ...r.order.slice(0, i)], ...(r.max && { max: r.max }) }] };
+  };
+
   /* ---- Passing the dice ----
      A pass needs a roll first, so saying it twice, or tapping on two phones, can't skip anyone. And one that comes just
      after the next player's roll is late, not a pass by the next player. */
@@ -171,7 +177,8 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
     const st = state(), last = Object.entries(st.game).filter(([id, x]) => id !== gid && !x.gone && x.type === g.type && T.orders(x).some(o => o.ids.length)).sort((a, b) => b[1].t - a[1].t)[0];
     return last ? T.orders(last[1]).filter(o => o.ids.length).pop().max || null : FIRST;
   };
-  const openOrder = gid => { const r = read(gid), g = state().game[gid]; open({ turns: true, game: gid, ids: r.order.slice(), all: false, ...(r.timer && { max: r.on ? r.max : usual(gid, g) }) }); };
+  const starter = (gid, g) => !read(gid).rolls.length && g.sides.some(s => s.p.includes(g.first)) ? [g.first] : []; // the roulette's pick is number 1 already
+  const openOrder = gid => { const r = read(gid), g = state().game[gid]; open({ turns: true, game: gid, ids: r.on ? r.order.slice() : starter(gid, g), all: false, ...(r.timer && { max: r.on ? r.max : usual(gid, g) }) }); };
   const limit = q => { const set = ms => { q.max = ms; draw(); }; return [h('h3', {}, 'The most time for one turn'),
     h('div.limit', {}, h('button', { id: 'less', 'aria-label': '15 seconds less', disabled: !q.max || q.max <= STEP, onclick: () => set(q.max - STEP) }, '−'), h('strong', { id: 'max', role: 'status' }, q.max ? T.clock(q.max) : 'No limit'), h('button', { id: 'more', 'aria-label': '15 seconds more', disabled: q.max >= 3600000, onclick: () => set((q.max || 0) + STEP) }, '+')),
     h('div.chips', {}, [30, 60, 120, 180, 300, 0].map(s => h('button.chip', { id: `max-${s}`, 'aria-pressed': String((q.max || 0) === s * 1000), onclick: () => set(s * 1000 || null) }, s ? s < 60 ? `${s} sec` : `${s / 60} min` : 'No limit'))),
@@ -180,8 +187,9 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
     const st = state(), g = st.game[q.game]; if (!g) return null; if (q.pass) return passSheet(q);
     const r = read(q.game), here = g.sides.flatMap(s => s.p), full = q.ids.length === here.length, old = r.rolls.filter(x => !r.who[x.id]).length;
     const teams = r.timer && !!(st.type[g.type] || {}).teams; // an order from another game would put partners side by side
-    const before = !q.ids.length && Object.entries(st.game).filter(([id, x]) => id !== q.game && !x.gone && (!teams || x.type === g.type) && T.orders(x).some(o => o.ids.length)).sort((a, b) => b[1].t - a[1].t)
-      .map(([, x]) => T.orders(x).filter(o => o.ids.length).pop().ids).find(ids => ids.length === here.length && ids.every(id => here.includes(id)));
+    const lead1 = starter(q.game, g)[0], from1 = l => { const i = l ? l.indexOf(lead1) : -1; return i > 0 ? [...l.slice(i), ...l.slice(0, i)] : l; };
+    const before = (!q.ids.length || q.ids.length === 1 && q.ids[0] === lead1) && from1(Object.entries(st.game).filter(([id, x]) => id !== q.game && !x.gone && (!teams || x.type === g.type) && T.orders(x).some(o => o.ids.length)).sort((a, b) => b[1].t - a[1].t)
+      .map(([, x]) => T.orders(x).filter(o => o.ids.length).pop().ids).find(ids => ids.length === here.length && ids.every(id => here.includes(id))));
     const pairs = teams && q.ids.length < 2 && g.sides.some(s => s.p.length > 1), mix = pairs ? [0, 1, 2, 3].flatMap(i => g.sides.map(s => s.p[i]).filter(Boolean)) : [], from = Math.max(0, mix.indexOf(q.ids[0])), apart = [...mix.slice(from), ...mix.slice(0, from)];
     return h('div.shade', { onclick: e => { if (e.target === e.currentTarget) close(); } }, h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': r.timer ? 'Turn timer' : 'Player order' },
       h('h2', {}, r.timer ? 'Turn timer' : 'Who goes when?'), h('p.soft', {}, `Tap everyone in the order they take their turns, starting with who ${r.timer ? 'goes' : 'rolls'} first.`),
@@ -213,5 +221,5 @@ IGC.turnsView = ({ h, store, state, view, draw, say, icon, pawn, name, label, sa
     if (!busy && r.now.long && !document.querySelector('.turn .long')) draw.soft();
   };
   const finish = (gid, g) => T.orders(g).some(o => o.ids.length) && !g.nodate && !g.notime ? { ...g, done: Date.now() } : g; // ends the last turn
-  return { part, table, timer, glance, rollPart, sheet, upNext, hand, passed, unhand, tick, rest, finish, owners: gid => read(gid).who };
+  return { lead, part, table, timer, glance, rollPart, sheet, upNext, hand, passed, unhand, tick, rest, finish, owners: gid => read(gid).who };
 };
